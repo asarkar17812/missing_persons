@@ -123,6 +123,35 @@ The six-panel figure below fits β at every available aggregation level — Stat
 
 The state-level intercept γ ≈ −2 implies a normalized reporting rate around 10⁻² cases per person across 55 years, which is the right order of magnitude for a voluntary registry.
 
+### Keeping the places with no cases
+
+The regression above takes the logarithm of the case count, and log(0) is undefined. So every place with no cases is dropped before the fit. At the State level nothing is lost, but 1,000 of 3,158 counties go, nearly all of them small. The small counties that stay are the ones that happened to have a case, so their rate looks higher than it is and β comes out too low.
+
+[`regressions_all_places.py`](scripts/us/visualization/regressions_all_places.py) fits the counts themselves, so a zero is an ordinary data point. It uses two standard count models, Poisson and negative binomial, and β means the same thing in all three columns.
+
+| Level, 1969–2024 | Places with no cases | OLS on logs, zeros dropped | Poisson, all places | Negative binomial, all places |
+|---|---|---|---|---|
+| States | 0 of 51 | 0.880 [0.723, 1.036] | 0.978 [0.693, 1.263] | 0.731 [0.207, 1.255] |
+| Counties | 1,000 of 3,158 | 0.665 [0.639, 0.691] | **0.997 [0.947, 1.047]** | 0.843 [0.758, 0.927] |
+| CSAs | 3 of 214 | 1.174 [1.091, 1.257] | 0.931 [0.808, 1.054] | 1.064 [0.971, 1.156] |
+| CBSAs | 137 of 1,039 | 0.948 [0.904, 0.991] | 0.943 [0.881, 1.006] | 0.925 [0.841, 1.010] |
+| MSAs | 10 of 415 | 1.027 [0.956, 1.097] | 0.942 [0.855, 1.028] | 0.982 [0.863, 1.101] |
+| MicroSAs | 136 of 665 | 0.682 [0.537, 0.828] | 0.962 [0.622, 1.303] | 0.757 [0.360, 1.155] |
+
+The new fits also differ from the OLS fit in three smaller ways:
+
+- They use each place's average population over the window, with more weight on years with more cases. The OLS fit uses the last value on the case list.
+- They allow for places that are listed for only some of the years, which is common for metro areas: 124 of the 214 CSA codes don't exist in every year.
+- 41 CBSAs switch between MSA and MicroSA. The OLS column puts all their cases under one type, and the other two split them by year.
+
+**The county result changes the most.** Grouped by size, counties of 10,000 people or more have between 7.6 and 8.8 cases per 100,000 people over the 56 years. They hold 97% of all cases:
+
+![Cases per 100,000 people by county size, 1969–2024](plots/regressions/cumulative/[1969-2024]county_rates_by_size.png)
+
+- **Why the two count models differ for counties.** The negative binomial gives small counties more weight. Counties under 10,000 people do have a higher rate, about 17 per 100,000, but that rests on 664 cases, and 500 of those 721 counties have none. Alaska accounts for much of it: 27 of these counties are there, with 187 of the cases, and without them the rate is about 12. With all of Alaska left out, the negative binomial β is 0.927 [0.852, 1.002]. On counties of 10,000 people or more, in any state, both models agree with β = 1: 1.023 [0.977, 1.069] and 0.965 [0.917, 1.012].
+- **A test of the methods.** On simulated counties whose true β is 1, the OLS fit gives 0.67 on average (middle 95%: 0.63 to 0.70) and Poisson gives 1.00 (0.91 to 1.13). On the real counts, with the same populations as the simulation, the OLS fit gives 0.69.
+- **What this does not settle.** The table treats counties as unrelated to each other. If counties in the same state may be related, the intervals widen to [0.936, 1.058] for Poisson and [0.683, 1.002] for the negative binomial. The State and CSA intervals are probably still too narrow, because a few very large places decide those fits. The Mexican fit was not redone.
+
 ### Same regression at narrower windows
 
 Restricting to 2000–2024 and 2010–2024 lets us see whether the scaling is stable as we zoom in on the modern reporting era. It is — β shifts only slightly across the three windows, which is the cleanest evidence we have that the bulk scaling is a structural property of the U.S. reporting system rather than a historical artifact. (Compare to the 1969–2024 figure directly above: the panels look almost identical apart from the absolute case counts.)
@@ -509,6 +538,7 @@ python scripts/mexico/poblacion_cleaning.py
 
 # 6. Generate figures
 python scripts/us/visualization/regressions.py
+python scripts/us/visualization/regressions_all_places.py   # same scaling, places with no cases kept
 python scripts/us/visualization/regression_ts.py
 python scripts/us/visualization/choropleth.py
 python scripts/us/visualization/population_pyramids.py
