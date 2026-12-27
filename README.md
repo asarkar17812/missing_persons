@@ -6,10 +6,10 @@
 
 ## TL;DR
 
-This project measures how the number of missing persons cases reported in a place grows with the population of that place — and finds that the answer is structurally different between the United States and Mexico.
+This project measures how the number of missing persons cases reported in a place grows with the population of that place, in the United States and in Mexico.
 
-- **United States (NamUs, 1969–2024, N = 25,532 cleaned cases):** the scaling is **sublinear-to-near-linear** (β ≈ 0.75–1.0 depending on the geographic level) with tight R² (> 0.85 at State/CSA), and stable over time.
-- **Mexico (INEGI, 2006–2025, N = 129,830 raw / ~77k after censorship removal):** the scaling is mildly **superlinear** (β ≈ 1.11, 95% CI [0.66, 1.57]) and the *per-capita rate* has climbed ~37× in twenty years (0.16 → 5.89 per 100,000 inhabitants).
+- **United States (NamUs, 1969–2024, 23,674 cases in the fit):** cases are **close to proportional to population**. A Poisson fit that keeps every county gives β = 0.997 (95% CI [0.947, 1.047]). A second count model gives 0.843, pulled down by the smallest counties, especially those in Alaska. An earlier fit on logarithms gave 0.665, but that method [can't use counties with no cases](#keeping-the-places-with-no-cases) and comes out too low.
+- **Mexico (INEGI, 2006–2025, N = 129,830 raw / ~77k after censorship removal):** the scaling is mildly **superlinear** (β ≈ 1.11, 95% CI [0.66, 1.57]) and the *per-capita rate* has climbed ~37× in twenty years (0.16 → 5.89 per 100,000 inhabitants per year).
 
 Read on for the figures, the methodology, the caveats, and the data sources. The reproducible pipeline lives in [`mp.ipynb`](mp.ipynb); the standalone scripts live in [`scripts/`](scripts/). All raw data inputs are catalogued in the [Data sources](#data-sources) section.
 
@@ -80,7 +80,7 @@ log10(cases_u) = γ + β · log10(pop_u)
 
 The exponent **β** is the scaling exponent. The intercept **γ** absorbs everything else (overall reporting intensity, year-of-disappearance baseline, etc.). The fit is repeated at multiple geographic levels because β can change as you change the unit of analysis — a country can be sublinear at the state level but linear at the CBSA level, or vice versa, and the comparison is informative.
 
-When we do this *per year* instead of cumulatively, we get a time series β(t) that diagnoses whether the reporting regime is *stable* (flat β) or *shifting* (drifting β).
+When we do this *per year* instead of cumulatively, we get a time series β(t) that helps show whether the reporting regime is *stable* (flat β) or *shifting* (drifting β). The OLS version of β(t) also rises as yearly cases grow, even when nothing else changes, so we check it with a Poisson fit that [keeps every place](#keeping-the-places-with-no-cases).
 
 ---
 
@@ -106,8 +106,8 @@ For the underlying data files and how to download them, see the [Data sources](#
 
 ## Headline findings
 
-1. **U.S. cumulative β is sublinear-to-near-linear at every aggregation level.** Across States, Counties, CSAs, and CBSAs over 1969–2024, β sits in a narrow band roughly between **0.75 and 1.0**. The tightest fits (R² > 0.85) are at the State and CSA levels. Interpretation: bigger U.S. places report proportionally *slightly fewer* cases per capita than smaller ones — consistent with a reporting-driven signal where small jurisdictions flag long-term missing persons to NamUs while large jurisdictions resolve more cases in-house.
-2. **U.S. β(t) is stable post-2000.** Annual β(t) fits at the state level sit roughly between 0.4 and 1.0 with 95% CIs that collapse markedly around the year 2000, when NamUs reporting normalizes. Pre-1990 fits are noisy from sparse N; post-2005 fits are uniformly tight (R² > 0.7 in nearly every year). The interpretation is that the geographic distribution of NamUs reporting has reached a steady state.
+1. **U.S. cases are close to proportional to population.** With every place kept in, the Poisson β for 1969–2024 is between **0.93 and 1.00** at all six levels. In the negative binomial model, every interval includes 1 except the one for counties (0.843). That one depends on the smallest counties, and its interval just reaches 1 once counties in the same state are allowed to be related. The usual fit on logarithms has to drop places with no cases, and gives 0.665 for counties. The full table is in [Keeping the places with no cases](#keeping-the-places-with-no-cases).
+2. **Most of the rise in U.S. β(t) comes from the method.** The annual OLS fits rise over time: the State average goes from 0.45 in the 1970s to 0.96 in the 2020s. In a simulation where every state keeps a fixed share of the cases, the OLS average still goes from 0.48 to 0.88, only because yearly cases grow. Fitted with Poisson on every place, the County average stays between 0.96 and 1.06 in every decade. The State average moves more, from 0.84 to 1.10, partly because Alaska enters the population table only in 1990.
 3. **Mexico's per-100k rate has climbed ~37× in twenty years.** From **0.16 per 100,000** in 2006 to **5.89 per 100,000** in 2024, with a clear regime-shift around 2010 — the years following the most violent phase of the Mexican drug war. The curve has never returned to pre-2010 levels.
 4. **Mexico's cumulative β is mildly superlinear (β ≈ 1.11).** With 95% CI [0.66, 1.57] and R² = 0.455 the point estimate alone is not strong evidence against per-capita scaling, but combined with the rising γ(t) it's the formal signature of a country in active crisis rather than stable reporting.
 
@@ -121,7 +121,7 @@ The six-panel figure below fits β at every available aggregation level — Stat
 
 ![US cumulative scaling 1969–2024](plots/regressions/cumulative/[1969-2024]regressions.png)
 
-The state-level intercept γ ≈ −2 implies a normalized reporting rate around 10⁻² cases per person across 55 years, which is the right order of magnitude for a voluntary registry.
+The 23,674 cases in the fit come to 8.2 per 100,000 people when the yearly rates of 1969–2024 are added up.
 
 ### Keeping the places with no cases
 
@@ -154,7 +154,7 @@ The new fits also differ from the OLS fit in three smaller ways:
 
 ### Same regression at narrower windows
 
-Restricting to 2000–2024 and 2010–2024 lets us see whether the scaling is stable as we zoom in on the modern reporting era. It is — β shifts only slightly across the three windows, which is the cleanest evidence we have that the bulk scaling is a structural property of the U.S. reporting system rather than a historical artifact. (Compare to the 1969–2024 figure directly above: the panels look almost identical apart from the absolute case counts.)
+Restricting to 2000–2024 and 2010–2024 lets us see whether the scaling is stable as we zoom in on the modern reporting era. Across the three windows, the State β barely moves (0.880, 0.924, 0.943), but the County β falls from 0.665 to 0.603 to 0.553. That fall comes from the zeros: a shorter window leaves more counties with no cases to drop (1,000, then 1,269, then 1,500). With every county kept, the Poisson β is 0.997, 0.990 and 0.995.
 
 | Window | Figure |
 |--------|--------|
@@ -163,39 +163,43 @@ Restricting to 2000–2024 and 2010–2024 lets us see whether the scaling is st
 
 ### β over time — States (annual, 1969–2024)
 
-Each point is the State-level β refit on only the cases reported in that year, with 95% CI error bars. The pre-1990 era is noisy because NamUs holds very few annual records that far back; CIs collapse around 2000 as participation normalizes. The post-2000 band sits between roughly 0.4 and 1.0 — a wide band but stable in level, not drifting.
+Each point is the State-level β refit on only the cases reported in that year, with 95% CI error bars. NamUs holds few records from before 1990. The estimates rise over time, from an average of 0.45 in the 1970s to 0.96 in the 2020s. In the 1970s a third of the states had no cases in a typical year and were dropped; in the 2020s it was 3%. With those states kept, the Poisson averages for the two decades are 0.97 and 1.10. The average drops to 0.84 in the 1990s because Alaska, which has a high rate, enters the population table in 1990. Without Alaska it is 1.03.
 
 ![Annual β time series, states](plots/regressions/temporal/states/[1969-2024]_regression_ts_states_annual.png)
 
-The best-vs-worst-fit comparison below shows the same idea at a glance: the worst-R² year is dominated by a single high-leverage state, while the best-R² year shows a tight log-linear cloud across all 50 states.
+The best-vs-worst-fit comparison below shows the same idea at a glance: the worst-R² year is dominated by a single high-leverage state, while the best-R² year (2015, R² = 0.649) shows a clearer upward pattern.
 
 ![Best-vs-worst regression comparison, states](plots/regressions/temporal/states/[1969-2024]_regression_comparison_ts_states_annual.png)
 
-And the R²(t) trace confirms the rest:
+And the R²(t) trace, which peaks at 0.649 in 2015:
 
 ![R² time series, states](plots/regressions/temporal/states/[1969-2024]_r2_ts_states_annual.png)
 
 ### β over time at finer aggregation levels
 
-The annual β series also exists at County, CBSA, MSA, MicroSA, and CSA levels — included here because the State-level series above can hide whether the same stability holds when we zoom in. (It does, mostly.)
+The annual β series also exists at County, CBSA, MSA, MicroSA, and CSA levels — included here because the State-level series above can hide what happens when we zoom in. Except for the second county figure, the figures in this section drop places with no cases. In a given year that is most counties and CBSAs, and about half of the MSAs in the 2020s.
 
-**Counties** are the noisiest aggregation level because every year sees ~3,000 counties of which only a few hundred carry cases — the regression is dominated by zero-inflation and the leverage of large-population counties (Los Angeles, Cook, Harris). The β estimate sits in a similar band to the state-level fit but with substantially wider CIs:
+**Counties** lose the most places. Every year has about 3,000 counties, and only a few dozen to a few hundred have a case. The rest are dropped: 86% to 99% of counties, depending on the decade. The β estimate is far below the state-level fit, between 0 and 0.31:
 
 ![Annual β time series, counties](plots/regressions/temporal/counties/[1969-2024]/[1969-2024]_regression_ts_counties_annual.png)
 
-**CBSAs** (MSAs + MicroSAs combined) sit in between: the dynamic range in CBSA population is wider than State-level (a 5-county MSA dwarfs Wyoming), but every year has on the order of ~900 CBSAs of which a few hundred carry annual cases. The β(t) shape echoes the state-level series but with slightly tighter CIs in the modern era:
+With every county kept, the Poisson β for single years is between 0.90 and 1.19, with no lasting rise:
+
+![Annual β, counties, with and without the counties that have no cases](plots/regressions/temporal/counties/[1969-2024]/[1969-2024]_beta_all_places_counties_annual.png)
+
+**CBSAs** (MSAs + MicroSAs combined) sit in between: the dynamic range in CBSA population is wider than State-level (a 5-county MSA dwarfs Wyoming), but every year has on the order of ~900 CBSAs of which a few hundred carry annual cases. The β(t) shape echoes the state-level series, at a lower level:
 
 ![Annual β time series, CBSAs](plots/regressions/temporal/CBSAs/[1969-2024]/[1969-2024]_regression_ts_cbsas_annual.png)
 
-**MSAs only** (CBSAs with ≥50k core) is the cleanest finer-aggregation fit because we restrict to large metros where the case count is rarely zero. β(t) here is the most stable of all the finer levels — useful as a cross-check on the state-level series above:
+**MSAs only** (CBSAs with ≥50k core) drop fewer places than the other CBSA fits, but about half of them still have no cases in a typical year of the 2020s. β(t) rises here too:
 
 ![Annual β time series, MSAs](plots/regressions/temporal/MSAs/[1969-2024]/[1969-2024]_regression_ts_msas_annual.png)
 
-The takeaway across all four β(t) figures (State, County, CBSA, MSA): the *level* of β shifts modestly with the aggregation choice — that's expected, since changing the unit of analysis changes which scale of variation dominates the regression — but the *stability over time* is the same story at every level. Once we get past the sparse-data era (pre-2000) the U.S. reporting system has been in a steady state.
+The takeaway across these OLS figures (State, County, CBSA, MSA): β rises over time at every level, and its level depends on how many places are dropped. Averaged by decade with every place kept, the Poisson β stays between 0.90 and 1.06 for Counties, CBSAs and MSAs, with no steady rise.
 
 ### Cumulative monthly case curve
 
-Below is the County-level cumulative-cases curve over 1969–2024, which gives a clean monthly view of how the database grew. The slope is the *reporting rate*; visible kinks in the curve usually correspond to NamUs intake-policy changes or new state participation rather than real shifts in the underlying disappearance rate. The post-2010 era is roughly linear, which is the time-domain version of "β has stabilized" from the regression figures above.
+Below is the County-level cumulative-cases curve over 1969–2024, which gives a clean monthly view of how the database grew. The slope is the *reporting rate*; visible kinks in the curve usually correspond to NamUs intake-policy changes or new state participation rather than real shifts in the underlying disappearance rate. The curve steepens over time: the yearly rate is 0.13 per 100,000 people in 2000, 0.19 in 2015 and 0.41 in 2024.
 
 ![Cumulative cases per month, counties 1969–2024](plots/regressions/temporal/counties/[1969-2024]/[1969-2024]cumulative_cases.png)
 
@@ -203,7 +207,7 @@ Below is the County-level cumulative-cases curve over 1969–2024, which gives a
 
 Log color scale because the case distribution is heavy-tailed; without log scaling, Los Angeles County alone would push every other county to a single shade. Alaska, Hawaii, and Puerto Rico are excluded so the bounding box stays focused on the continental U.S. — AK and HI distort the map, and PR doesn't have a SEER population panel (see [Data sources → Census & Population](#census--population-data)).
 
-Three time windows, same projection, same color scale family — comparing them shows whether modern reporting (2010–2024) draws a meaningfully different spatial pattern than the long-window cumulative view (1969–2024). It largely doesn't: the same border / I-5 / I-10 / Atlantic-corridor structure is visible in all three, which is more evidence that the geographic *distribution* of reporting has stabilized.
+Three time windows, same projection, same color scale family — comparing them shows whether modern reporting (2010–2024) draws a meaningfully different spatial pattern than the long-window cumulative view (1969–2024). It largely doesn't: the same border / I-5 / I-10 / Atlantic-corridor structure is visible in all three.
 
 | Window | Figure |
 |--------|--------|
@@ -292,11 +296,11 @@ The progression:
 - 2018–2020: 4.0–4.8
 - 2021–2024: 2.9 → 5.89 (with 2024 the peak)
 
-That step in 2010 corresponds to the years following the start of the Mexican drug war's most violent phase. The curve has never returned to pre-2010 levels in any subsequent year — the crisis is structural, not a one-time spike. The 2024 peak (5.89 per 100,000) is approximately the per-capita rate at which the United States *cumulatively* reports cases over half a century — i.e. Mexico is adding roughly one U.S.-equivalent decade of missing-persons reports every single year at the current rate.
+That step in 2010 corresponds to the years following the start of the Mexican drug war's most violent phase. The curve has never returned to pre-2010 levels in any subsequent year — the crisis is structural, not a one-time spike. The 2024 peak (5.89 per 100,000 in one year) is about 70% of what the U.S. yearly rates for 1969–2024 add up to (8.2 per 100,000).
 
 ### State-level cumulative scaling regression
 
-Cumulative INEGI case counts vs. 2025 Mexican state populations, log-log. This is the direct analog of the U.S. State-level panel in the [Cumulative scaling regression](#cumulative-scaling-regression-1969-2024) section above — same axes, same fit method, same readout (β, γ, 95% CIs, R²):
+Cumulative INEGI case counts vs. 2025 Mexican state populations, log-log. This is the direct analog of the U.S. State-level panel in the [Cumulative scaling regression](#cumulative-scaling-regression-19692024) section above — same axes, same fit method, same readout (β, γ, 95% CIs, R²):
 
 ![Mexico cumulative state scaling](plots/mexico/cumulative_scaling.png)
 
@@ -307,7 +311,7 @@ Fitted values (from the figure):
 - **R² = 0.455**
 - Total cases included: 126,894 (the regression uses all non-blank entries — confidential and non-confidential)
 
-The point estimate is mildly superlinear (β > 1), meaning the larger Mexican states absorb a *disproportionately* larger share of cases per capita than smaller ones. But the CI is wide enough to overlap with sublinear and per-capita regimes both, so the formally stronger statement is that β is **not significantly different from 1** at the 95% level. The fit's R² is moderate (0.455) — there's substantial scatter, with a handful of states sitting well off the line. Compare to the U.S. State-level R² > 0.85 in the [U.S. cumulative scaling figure](#cumulative-scaling-regression-1969-2024): the Mexican fit is meaningfully looser, which is itself part of the story — high-leverage states (Estado de México, CDMX, Jalisco) sit above the line while others (Yucatán, Quintana Roo, Aguascalientes) sit well below.
+The point estimate is mildly superlinear (β > 1), meaning the larger Mexican states absorb a *disproportionately* larger share of cases per capita than smaller ones. But the CI is wide enough to overlap with sublinear and per-capita regimes both, so the formally stronger statement is that β is **not significantly different from 1** at the 95% level. The fit's R² is moderate (0.455) — there's substantial scatter, with a handful of states sitting well off the line. Compare to the U.S. State-level R² of 0.723 in the [U.S. cumulative scaling figure](#cumulative-scaling-regression-19692024): the Mexican fit is meaningfully looser, which is itself part of the story — high-leverage states (Estado de México, CDMX, Jalisco) sit above the line while others (Yucatán, Quintana Roo, Aguascalientes) sit well below.
 
 The interesting thing is the *sign* of the point estimate combined with the rising γ over time. Even if the state-level β is hovering around 1, the intercept is climbing year-over-year, which means the per-capita rate at every state size is going up. That's exactly what the per-100k chart above shows.
 
@@ -368,16 +372,16 @@ Putting the two countries side by side:
 
 | Quantity | United States (NamUs) | Mexico (INEGI) |
 |----------|----------------------|----------------|
-| Cumulative β (state-level, full window) | ≈ 0.75–1.0 (sublinear-to-linear) | **≈ 1.11** (mildly superlinear) |
-| R² (state-level) | > 0.85 | 0.455 |
-| Per-100k rate trajectory | Effectively flat, ~10s per 100k cumulative | **~37× increase 2006–2024** (0.16 → 5.89/yr) |
+| Cumulative β (state-level, OLS, full window) | 0.880 [0.723, 1.036] | 1.113 [0.659, 1.567] |
+| R² (state-level) | 0.723 | 0.455 |
+| Per-100k rate trajectory | About 2.5× increase 2006–2024 (0.17 → 0.41/yr); the years 1969–2024 add up to 8.2 | **~37× increase 2006–2024** (0.16 → 5.89/yr) |
 | Sex skew (conditional on usable) | 66% M / 34% F | ~76% M / 24% F |
 | Modal age | 40–59 (current age, cumulative) | 20–29 (at incidence) |
 | Missingness on key fields | < 5% | 40–60% |
 
-The two countries differ on essentially every axis of the comparison, and the differences cohere: the U.S. looks like a *reporting regime* where the data is clean, the geographic distribution has settled into a steady state, and the per-capita rate is mildly *decreasing* with city size; Mexico looks like a *crisis regime* where the data is partially censored, the per-capita rate is climbing exponentially, and the geographic distribution is mildly concentrated in larger states.
+The two countries differ on most of these rows, but not clearly on β: the two intervals overlap, and both include 1. In the U.S. few fields are missing, and grouped by size, counties from 10,000 people to over a million have about the same per-capita rate. In Mexico the data is partially censored, and the recorded per-capita rate has climbed much faster.
 
-If you wanted a single number to summarize the comparison, it would be the *ratio* of national-level per-100k rates over the most recent window — but because the NamUs national rate isn't computed per-year in the same way (NamUs reports voluntary backfill, not the annual disappearance count), the cleanest single-number comparison is just **β**: sublinear vs. superlinear, with all the qualifications above.
+No single number sums up the comparison. β does not separate the two countries, and the yearly rates come from registries that work differently (NamUs reports voluntary backfill, not the annual disappearance count).
 
 ---
 
@@ -387,7 +391,7 @@ If you wanted a single number to summarize the comparison, it would be the *rati
 - **Mexico's missingness budget.** ~43% of INEGI rows are missing `DATE_OF_INCIDENCE` and ~41% are missing `MUNICIPALITY`. We compensate by restricting Mexico analyses to cumulative state-level aggregates and using `DATE_OF_REPORT` as a fallback for the date — but any year-resolved or municipality-resolved Mexican analysis should be treated with skepticism.
 - **Mexico's censorship overlay.** ~37% of records are flagged `CONFIDENTIAL` and have all sensitive fields blanked simultaneously. This is structurally different from random missingness (the [missingness heatmap](#missing-value-correlation-heatmap) above shows the pattern) and means the conditional distributions we report on sex, age, and date are biased toward whichever cases the Mexican government doesn't redact.
 - **NamUs's coverage gap.** NamUs is a *voluntary* federal database — state participation varies, and many cases that exist in NCIC never make it to NamUs. The 25,532-case count we work with is therefore a lower bound on the true U.S. missing persons population.
-- **The β estimate is dominated by the high-population tail.** In a log-log regression, a small number of large-population units carry a disproportionate share of the leverage. For the U.S. state-level fit that means California, Texas, and Florida are doing a lot of the work; for the Mexican fit it's Estado de México, CDMX, and Jalisco. The CIs we report reflect this, but the point estimates would shift somewhat under a robust regression.
+- **The β estimate is dominated by the high-population tail.** In a log-log regression, a small number of large-population units carry a disproportionate share of the leverage. For the U.S. state-level fit that means California and Texas are doing a lot of the work (in the OLS fit, so are the smallest states); for the Mexican fit it's Estado de México, CDMX, and Jalisco. The CIs we report reflect this, but the point estimates would shift somewhat under a robust regression.
 - **Crosswalk vintages aren't continuous.** We apply three crosswalk vintages to three slabs of years, but the QCEW crosswalks themselves change *within* a slab (rare cases of county-to-MSA reassignment between annual deliveries). We don't try to interpolate; cases at the slab boundaries are merged against the slab-end vintage.
 
 ---
@@ -417,23 +421,24 @@ Even *within* the cases that make it into the registry, there is well-documented
 
 Reporting bias also looks different on the two sides of the U.S./Mexico comparison, in ways that matter for how the scaling exponents should be read:
 
-- **In the U.S.**, the dominant bias is *under-reporting at the local level* and *non-participation at the state level*. NamUs's voluntary structure means the dataset is what a NamUs analyst once called "a flashlight pointed wherever the states want to point it." The sublinear β we observe (≈0.75–1.0) is partly a real signal — large jurisdictions probably do resolve more cases locally — and partly an artifact of which agencies choose to participate. We can't separate the two with the data we have.
+- **In the U.S.**, the dominant bias is *under-reporting at the local level* and *non-participation at the state level*. NamUs's voluntary structure means the dataset is what a NamUs analyst once called "a flashlight pointed wherever the states want to point it." A β near 1 does not rule that bias out: if large and small places report differently, the difference could hide a real pattern or create one. We can't separate the two with the data we have.
 - **In Mexico**, the dominant bias is *redaction at the federal level* and *systematic under-counting in states with active organized-crime activity*. The MNDM and WOLA advocacy literature argues that the true incidence in states like Tamaulipas, Michoacán, and Guerrero is materially higher than RNPDNO suggests — sometimes by multiples. Combined with the ~37% CONFIDENTIAL overlay, the Mexican β estimate (≈1.11, CI [0.66, 1.57]) is almost certainly a *lower-bound* estimate of the true superlinearity. If we could observe the redacted records, the point estimate would shift further above 1.
 
 ### 4. What this means for the scaling results
 
 Concretely, the headline findings should be read with the following adjustments in mind:
 
-- The U.S. sublinear β is a *reporting-process* result more than a *true-incidence* result. If we somehow had NCIC-level access (the underlying federal-government database NamUs draws from), the U.S. β would likely be closer to 1 and possibly above it, in line with the superlinear scaling typically reported for violent crime.
+- The U.S. β near 1 is a *reporting-process* result more than a *true-incidence* result. With NCIC-level access (the federal law-enforcement database), it could come out higher or lower.
 - The Mexican superlinear β is *almost certainly an underestimate*. The states that drive the high-leverage upper-right of the scatter (Estado de México, CDMX, Jalisco) are also the states that publish the most complete data. The states that drive the lower-leverage points are disproportionately states with the highest redaction rates.
 - The demographic conditional distributions — the ethnicity bar chart, the sex pie, the age pyramid — should all be read as **conditional on a case making it into the registry**. They are not unbiased estimates of the demographic distribution of *actual* disappearances.
 
 ### 5. What the data does, honestly, tell us
 
-The pessimistic reading above shouldn't be mistaken for "the data is useless." The scaling exponents *are* informative about the reporting-system structure of the two countries, and the contrast between them *is* real and meaningful — even if both estimates are biased in known directions. What we measured:
+The pessimistic reading above shouldn't be mistaken for "the data is useless." What we measured:
 
-- The U.S. and Mexico differ structurally not just in the magnitude of their missing-persons problems but in the *shape* of how those problems distribute across population.
-- That structural difference is detectable even through layers of surveillance bias, redaction, and reporting gaps — and it consistently points to the U.S. operating in a stable reporting regime and Mexico operating in an active crisis regime.
+- In the U.S., recorded cases are close to proportional to population. Leaving out the counties with no cases makes the rate in small counties look much higher than it is: about 47 instead of 17 per 100,000 in counties under 10,000 people.
+- In Mexico, the state-level β can't be told apart from 1, or from the U.S. value. These data do not show that the two problems are spread across population in different ways.
+- What does differ is how fast the yearly records rise: from 0.16 to 5.89 per 100,000 in Mexico between 2006 and 2024, and from 0.17 to 0.41 in NamUs. Both registries list people still missing in July 2025 by the year they disappeared, so recent years can look higher because older cases have had more time to be resolved.
 - The same machinery can in principle be ported to any country that maintains a sufficiently granular case-level registry, with all the same caveats applying.
 
 But the right framing for the project is this: **we measured the *reported* missing-persons problem in the U.S. and Mexico, and the reported problem is a strict subset of the *actual* missing-persons problem in both countries**. Everything that follows from the data is a statement about the reported subset, not the underlying reality. The data sources we cite ([MNDM, WOLA, IACHR for Mexico; the NamUs official site for the U.S.](#data-sources)) are deliberately weighted toward advocacy and qualitative documentation so that readers have a way to triangulate against the quantitative results.
@@ -442,13 +447,13 @@ But the right framing for the project is this: **we measured the *reported* miss
 
 ## Significance & future directions
 
-Even with the caveats above, the scaling exponents quantify something otherwise argued only qualitatively: that the *shape* of the missing persons problem differs structurally between a country with a stable reporting regime and one in the middle of an active crisis. β is one of the few quantitative fingerprints of that crisis you can extract from a heavily-redacted dataset, and the same pipeline could be re-run on any country that maintains a sufficiently granular case-level registry.
+The scaling exponents put a number on how recorded cases are spread across places of different size, and the U.S. result shows how much that number can depend on places with no cases. The same pipeline could be re-run on any country that maintains a sufficiently granular case-level registry.
 
 Concrete next steps worth pursuing:
 
 1. **Decompose β into reporting-rate and incidence-rate components.** If NamUs participation rates by state were available as a covariate, we could partial out the reporting-driven part of β and isolate the incidence-driven part. INEGI is harder to instrument this way but a similar exercise with SESNSP crime statistics as a covariate would help.
 2. **Add Colombia.** SIEDCO releases case counts at the department level; the analogous regression to the Mexican one is in reach if the department-level case panel can be extracted from SIEDCO's monthly dashboards (see [Considered but not used](#considered-but-not-used-data-quality--accessibility-issues)).
-3. **Re-run the U.S. regression conditional on case-status (resolved / unresolved / unidentified-person).** β might differ by status, which would tell us whether the sublinearity is driven by the reporting side or the resolution side.
+3. **Re-run the U.S. regression conditional on case-status (resolved / unresolved / unidentified-person).** β might differ by status, which would show whether resolved and open cases scale the same way. This needs data on resolved cases, which this snapshot does not include.
 4. **Spatial autocorrelation tests.** The county-level choropleth has visible corridor structure (border, I-5, I-10). A Moran's I or Geary's C on county-level case rates would formalize how much of that structure is real vs. randomness.
 5. **Time-series β(t) for Mexico.** Currently blocked by the 43%-missing `DATE_OF_INCIDENCE` column. If the RNPDNO releases improved coverage in future versions, the same yearly-β analysis we run for U.S. states could be ported.
 
@@ -456,9 +461,9 @@ Concrete next steps worth pursuing:
 
 ## Methodology summary
 
-The full methodology is in [`mp.ipynb`](mp.ipynb). At a high level:
+The full methodology is in [`mp.ipynb`](mp.ipynb), which still uses and describes the OLS fit that drops places with no cases. At a high level:
 
-- **U.S. case data** comes from a 07/17/2025 snapshot of the **NamUs** Missing Persons API, scraped via NightOwlRecon's open-source script. After cleaning (tokenizing missing/censored/unknown fields; dropping territories PR, VI, GU, MP; handling Connecticut's 2022 county→planning-region transition; dropping rows whose county fields can't be resolved) we retain **25,532 cases**.
+- **U.S. case data** comes from a 07/17/2025 snapshot of the **NamUs** Missing Persons API, scraped via NightOwlRecon's open-source script. After cleaning (tokenizing missing/censored/unknown fields; dropping territories PR, VI, GU, MP; handling Connecticut's 2022 county→planning-region transition; dropping rows whose county fields can't be resolved) we retain **25,532 cases**. Of these, 24,696 match a county in the population table (cases from before 1969 or after 2024 are matched to the nearest year it covers), and the 23,674 dated 1969–2024 are used in the fits. Of the 836 that don't match, 686 are in Alaska, and 434 of those are from before 1990, when the population table has no rows for Alaska.
 - **U.S. population data** comes from **SEER's age-adjusted county population estimates** (1969–2022), supplemented with the **Census Bureau's 2024 county-level estimates** for 2023–2024. Unresolved historical FIPS codes are filled via a fallback walk through **NHGIS historical county shapefiles** (2024 → 1900) so retired counties get their historically-correct names.
 - **U.S. crosswalk** comes from the **BLS QCEW County–MSA–CSA Crosswalk**, which we apply in three vintages (≤2003 / 2004–2012 / 2013+) so that historical CBSA/CSA boundaries are respected per year.
 - **Connecticut's 2022 county → planning-region transition** gets its own manual fix. Connecticut spent more than three centuries divided into eight counties (Fairfield, Hartford, Litchfield, Middlesex, New Haven, New London, Tolland, Windham); in 2019 the state petitioned the Census Bureau to retire those counties as a statistical unit, and OMB approved the change effective June 2022. As of vintage 2023 every federal release — Census, BLS, BEA, SEER going forward — replaces the eight counties with **nine "Planning Regions"** (Capitol, Greater Bridgeport, Lower Connecticut River Valley, Naugatuck Valley, Northeast, Northwest Hills, South Central Connecticut, Southeast, Western Connecticut). The counties still exist as legal entities, but they no longer carry any federal statistical weight. The problem for NamUs is that case records from 2023 onward still write the *city* ("HARTFORD", "BRIDGEPORT", etc.) but the *county* field is often blank or stale — meaning those rows either drop out at the merge (no FIPS match) or get assigned to a county that no longer exists in the 2023 crosswalk vintage. Our fix is a manual city → planning-region lookup that covers every Connecticut city appearing in the 07/17/2025 NamUs snapshot with a disappearance year after 2022. The mapping is hand-built rather than algorithmic because the underlying town → planning-region table has edge cases (a few towns straddle planning-region boundaries, and OMB reassigned several between the draft and final delineations), and because the affected case-list is small enough — about 17 cities — that an explicit table is easier to audit than a fuzzy match. The dictionary lives in `scripts/us/data/cleaning/namus_cleaning.py`.
@@ -550,7 +555,7 @@ python scripts/mexico/scaling_per_100k.py
 python scripts/mexico/demographics.py
 python scripts/mexico/inegi.py
 
-# OR: open mp.ipynb and run all cells in order.
+# OR: open mp.ipynb and run all cells in order (this does not include regressions_all_places.py).
 ```
 
 Some script paths in the repo are hard-coded to an absolute Windows path from the original development environment. If you're reproducing on a fresh machine, the simplest path is to open `mp.ipynb` and adjust the file paths in the first few cells before running.
