@@ -199,7 +199,7 @@ The takeaway across these OLS figures (State, County, CBSA, MSA): β rises over 
 
 ### Cumulative monthly case curve
 
-Below is the County-level cumulative-cases curve over 1969–2024, which gives a clean monthly view of how the database grew. The slope is the *reporting rate*; visible kinks in the curve usually correspond to NamUs intake-policy changes or new state participation rather than real shifts in the underlying disappearance rate. The curve steepens over time: the yearly rate is 0.13 per 100,000 people in 2000, 0.19 in 2015 and 0.41 in 2024.
+Below is the County-level cumulative-cases curve over 1969–2024, which gives a clean monthly view of how the database grew. Cases are counted by the month the person disappeared, not the month the case was reported, and only if they were still open in July 2025, so recent years can look steeper because older cases have had more time to be resolved. The curve steepens over time: the yearly rate is 0.13 per 100,000 people in 2000, 0.19 in 2015 and 0.41 in 2024.
 
 ![Cumulative cases per month, counties 1969–2024](plots/regressions/temporal/counties/[1969-2024]/[1969-2024]cumulative_cases.png)
 
@@ -387,7 +387,7 @@ No single number sums up the comparison. β does not separate the two countries,
 
 ## Caveats & limitations
 
-- **Reporting vs. incidence.** Both NamUs and INEGI count *reports*, not the true underlying incidence of disappearance. A jurisdiction that doesn't file to NamUs simply doesn't appear in the U.S. denominator; a Mexican state that suppresses or delays reporting shows up with artificially low rates. This is the fundamental limit on causal inference here. The advocacy literature on Mexico (MNDM, WOLA — see [Data sources](#data-sources)) consistently argues the true incidence is materially higher than RNPDNO reports.
+- **Reporting vs. incidence.** Both NamUs and INEGI count *reports*, not the true underlying incidence of disappearance. A jurisdiction that doesn't file to NamUs looks the same as one with no cases; a Mexican state that suppresses or delays reporting shows up with artificially low rates. This is the fundamental limit on causal inference here. The advocacy literature on Mexico (MNDM, WOLA — see [Data sources](#data-sources)) consistently argues the true incidence is materially higher than RNPDNO reports.
 - **Mexico's missingness budget.** ~43% of INEGI rows are missing `DATE_OF_INCIDENCE` and ~41% are missing `MUNICIPALITY`. We compensate by restricting Mexico analyses to cumulative state-level aggregates and using `DATE_OF_REPORT` as a fallback for the date — but any year-resolved or municipality-resolved Mexican analysis should be treated with skepticism.
 - **Mexico's censorship overlay.** ~37% of records are flagged `CONFIDENTIAL` and have all sensitive fields blanked simultaneously. This is structurally different from random missingness (the [missingness heatmap](#missing-value-correlation-heatmap) above shows the pattern) and means the conditional distributions we report on sex, age, and date are biased toward whichever cases the Mexican government doesn't redact.
 - **NamUs's coverage gap.** NamUs is a *voluntary* federal database — state participation varies, and many cases that exist in NCIC never make it to NamUs. The 25,532-case count we work with is therefore a lower bound on the true U.S. missing persons population.
@@ -438,7 +438,7 @@ The pessimistic reading above shouldn't be mistaken for "the data is useless." W
 
 - In the U.S., recorded cases are close to proportional to population. Leaving out the counties with no cases makes the rate in small counties look much higher than it is: about 47 instead of 17 per 100,000 in counties under 10,000 people.
 - In Mexico, the state-level β can't be told apart from 1, or from the U.S. value. These data do not show that the two problems are spread across population in different ways.
-- What does differ is how fast the yearly records rise: from 0.16 to 5.89 per 100,000 in Mexico between 2006 and 2024, and from 0.17 to 0.41 in NamUs. Both registries list people still missing in July 2025 by the year they disappeared, so recent years can look higher because older cases have had more time to be resolved.
+- What does differ is how fast the yearly records rise: from 0.16 to 5.89 per 100,000 in Mexico between 2006 and 2024, and from 0.17 to 0.41 in NamUs. Both registries list people still missing in July 2025 by the year they disappeared (in Mexico, the year of the report where that date is missing), so recent years can look higher because older cases have had more time to be resolved.
 - The same machinery can in principle be ported to any country that maintains a sufficiently granular case-level registry, with all the same caveats applying.
 
 But the right framing for the project is this: **we measured the *reported* missing-persons problem in the U.S. and Mexico, and the reported problem is a strict subset of the *actual* missing-persons problem in both countries**. Everything that follows from the data is a statement about the reported subset, not the underlying reality. The data sources we cite ([MNDM, WOLA, IACHR for Mexico; the NamUs official site for the U.S.](#data-sources)) are deliberately weighted toward advocacy and qualitative documentation so that readers have a way to triangulate against the quantitative results.
@@ -461,7 +461,7 @@ Concrete next steps worth pursuing:
 
 ## Methodology summary
 
-The full methodology is in [`mp.ipynb`](mp.ipynb), which still uses and describes the OLS fit that drops places with no cases. At a high level:
+The full methodology is in [`mp.ipynb`](mp.ipynb). At a high level:
 
 - **U.S. case data** comes from a 07/17/2025 snapshot of the **NamUs** Missing Persons API, scraped via NightOwlRecon's open-source script. After cleaning (tokenizing missing/censored/unknown fields; dropping territories PR, VI, GU, MP; handling Connecticut's 2022 county→planning-region transition; dropping rows whose county fields can't be resolved) we retain **25,532 cases**. Of these, 24,696 match a county in the population table (cases from before 1969 or after 2024 are matched to the nearest year it covers), and the 23,674 dated 1969–2024 are used in the fits. Of the 836 that don't match, 686 are in Alaska, and 434 of those are from before 1990, when the population table has no rows for Alaska.
 - **U.S. population data** comes from **SEER's age-adjusted county population estimates** (1969–2022), supplemented with the **Census Bureau's 2024 county-level estimates** for 2023–2024. Unresolved historical FIPS codes are filled via a fallback walk through **NHGIS historical county shapefiles** (2024 → 1900) so retired counties get their historically-correct names.
@@ -555,10 +555,10 @@ python scripts/mexico/scaling_per_100k.py
 python scripts/mexico/demographics.py
 python scripts/mexico/inegi.py
 
-# OR: open mp.ipynb and run all cells in order (this does not include regressions_all_places.py).
+# OR: open mp.ipynb and run all cells in order (the Mexican scaling fit is only in scripts/mexico/regression.py).
 ```
 
-Some script paths in the repo are hard-coded to an absolute Windows path from the original development environment. If you're reproducing on a fresh machine, the simplest path is to open `mp.ipynb` and adjust the file paths in the first few cells before running.
+Some script paths in the repo are hard-coded to an absolute Windows path from the original development environment. If you're reproducing on a fresh machine, the simplest path is to open `mp.ipynb` and adjust the file paths in every code cell before running.
 
 ---
 
