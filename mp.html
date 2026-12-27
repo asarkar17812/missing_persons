@@ -7822,6 +7822,7 @@ a.anchor-link {
 <li>$\beta &gt; 1$ : <strong>superlinear</strong> — bigger places have proportionally <em>more</em> cases per capita.</li>
 </ul>
 </li>
+<li>That regression can't use a place with no cases, because $\log_{10}(0)$ is undefined. For the U.S. it drops 1,000 of 3,158 counties over 1969–2024, which makes $\beta$ too low. So for the U.S. we also fit the case counts themselves with two standard count models that keep every place. $\beta$ means the same thing in both kinds of fit, and the U.S. conclusions rest on the count models.</li>
 <li>This project originally grew out of an interest in Mexico, which is in the middle of one of the world's largest missing persons crises. We initially considered comparing across several Latin American countries — Mexico, Colombia, Brazil, and Argentina — but Mexico ended up being the only country whose administrative structure and case-level data were complete enough to plug into the same scaling framework as the U.S. (Colombia looked promising on paper but the SIEDCO releases aren't granular enough to aggregate the way NamUs entries can be.)</li>
 </ul>
 <h1 id="Methodology:">Methodology:<a class="anchor-link" href="#Methodology:">¶</a></h1><ul>
@@ -7965,7 +7966,24 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">U.S. county-year population panel construction.</span>
+
+<span class="sd">Builds export/population.csv -- a tidy (FIPS, Year, Population, name, State,</span>
+<span class="sd">source) panel covering every U.S. county from 1969 through 2024 -- by</span>
+<span class="sd">stitching together:</span>
+
+<span class="sd">    1. SEER age-adjusted county population estimates (1969-2022).</span>
+<span class="sd">    2. Census Bureau county estimates for 2023 and 2024.</span>
+<span class="sd">    3. NHGIS historical county shapefiles (2024 -&gt; 1900) as a fallback</span>
+<span class="sd">       for any FIPS codes the modern Census table can't resolve.</span>
+
+<span class="sd">The output also carries a `source` column noting where each row's county</span>
+<span class="sd">name came from ("table" for cencounts or "shapefile_YYYY" for the NHGIS</span>
+<span class="sd">fallback) so downstream consumers can audit the provenance.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
@@ -8060,7 +8078,7 @@ a.anchor-link {
 <span class="n">df_cencount</span><span class="p">[</span><span class="s1">'fips'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_cencount</span><span class="p">[</span><span class="s1">'fips'</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">zfill</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
 
 <span class="c1"># ============================================================</span>
-<span class="c1"># STEP 4: Apply FIPS Corrections TO df_cencount (✅ FIX)</span>
+<span class="c1"># STEP 4: Apply FIPS Corrections TO df_cencount (FIX)</span>
 <span class="c1"># ============================================================</span>
 
 <span class="n">fips_corrections</span> <span class="o">=</span> <span class="p">{</span>
@@ -8204,7 +8222,7 @@ a.anchor-link {
     <span class="n">index</span><span class="o">=</span><span class="kc">False</span>
 <span class="p">)</span>
 
-<span class="c1"># print("✅ Export complete")</span>
+<span class="c1"># print("Export complete")</span>
 <span class="c1"># print(df_merged['source'].value_counts(dropna=False))</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">df_merged</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
 </pre></div>
@@ -8224,7 +8242,7 @@ a.anchor-link {
 <ol>
 <li><strong>Tokenize</strong> every field through the <code>tokenize</code> helper so blank/missing/redacted values all become explicit <code>MISSING</code> / <code>CENSORED</code> / <code>UNKNOWN</code> strings. This is what lets us reason later about <em>why</em> a column is sparse.</li>
 <li><strong>Flatten</strong> the nested JSON (subject / description / sighting / address / agency) into a tidy row per case with the eight columns we actually use.</li>
-<li><strong>Cap years at [1969, 2024]</strong> — there are NamUs entries from 1902 onward but our population panel only starts at 1969 (SEER's coverage), so we clip the pre-1969 entries to 1969 rather than drop them. They show up in the cumulative scaling but not in any year-resolved time series before 1969.</li>
+<li><strong>Cap years at [1969, 2024]</strong> — there are NamUs entries from 1902 onward but our population panel only starts at 1969 (SEER's coverage), so we clip the pre-1969 entries to 1969 rather than drop them. Cases from 2025 are filed under 2024 in the same way. The cumulative fits for 1969–2024 use only the 23,674 cases dated in those years.</li>
 <li><strong>Handle Connecticut after 2022</strong> — in 2022 Connecticut replaced its eight historical counties with nine "Planning Regions" for federal reporting. NamUs records from 2023 onward still write the <em>city</em>, but the <em>county</em> field is often blank or stale. We map a manual city → planning-region lookup for the affected post-2022 CT rows so they merge cleanly against the 2023 crosswalk.</li>
 <li><strong>Drop territories and unresolvable counties</strong> — Puerto Rico, the USVI, Guam, and the Northern Marianas aren't in our SEER panel; rows whose <code>County</code> field tokenized to <code>MISSING</code> / <code>UNKNOWN</code> / <code>CENSORED</code> can't be joined to a FIPS, so we drop them. Final clean count: <strong>25,532</strong> cases.</li>
 </ol>
@@ -8239,7 +8257,26 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">NamUs cleaning pipeline.</span>
+
+<span class="sd">Reads the raw NamUs JSON dump (from scripts/us/data/scraper/namus.py) and</span>
+<span class="sd">produces two CSVs:</span>
+
+<span class="sd">    export/cleaned_missing_persons.csv  -- one row per case, tokenized</span>
+<span class="sd">    export/namus_cases.csv              -- post-filtering (N = 25,532)</span>
+
+<span class="sd">The `tokenize` helper at the top converts blank/missing/redacted fields</span>
+<span class="sd">into one of three explicit tokens (MISSING / CENSORED / UNKNOWN) so that</span>
+<span class="sd">downstream code can tell apart "the field was never populated" from "the</span>
+<span class="sd">field was deliberately blanked" from "the source labeled it unknown."</span>
+
+<span class="sd">The filtering steps below clamp years to [1969, 2024], drop territories</span>
+<span class="sd">(PR/VI/GU/MP), remap Connecticut's 2022 county -&gt; planning-region</span>
+<span class="sd">transition, and drop rows whose County field can't be resolved.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
@@ -8340,6 +8377,32 @@ a.anchor-link {
 
 <span class="c1"># ===============================</span>
 <span class="c1"># Connecticut post-2022 handling</span>
+<span class="c1">#</span>
+<span class="c1"># Background: Connecticut spent more than three centuries divided into</span>
+<span class="c1"># eight counties (Fairfield, Hartford, Litchfield, Middlesex, New Haven,</span>
+<span class="c1"># New London, Tolland, Windham). In 2019 the state petitioned the Census</span>
+<span class="c1"># Bureau to retire those counties as a statistical unit; OMB approved</span>
+<span class="c1"># the change in June 2022, and as of vintage 2023 every federal release</span>
+<span class="c1"># (Census, BLS, BEA, SEER going forward) replaces the eight counties</span>
+<span class="c1"># with nine "Planning Regions". The counties still exist as legal</span>
+<span class="c1"># entities -- towns are still incorporated under them -- but they no</span>
+<span class="c1"># longer carry any federal statistical weight.</span>
+<span class="c1">#</span>
+<span class="c1"># The problem for NamUs: case records from 2023 onward still write the</span>
+<span class="c1"># city ("HARTFORD", "BRIDGEPORT", etc.) but the county field is often</span>
+<span class="c1"># left blank, or worse, still names the legacy county that no longer</span>
+<span class="c1"># exists in the population panel. If we leave those rows alone they</span>
+<span class="c1"># either drop out at the merge (no FIPS match) or get assigned to a</span>
+<span class="c1"># county that doesn't appear in the 2023 crosswalk vintage.</span>
+<span class="c1">#</span>
+<span class="c1"># The fix: a manual city -&gt; planning-region lookup. The dictionary</span>
+<span class="c1"># below enumerates every Connecticut city that appears in the</span>
+<span class="c1"># 07/17/2025 NamUs snapshot with a disappearance year &gt; 2022, mapped</span>
+<span class="c1"># to the planning region the city now belongs to under the Jul. 2023</span>
+<span class="c1"># BLS crosswalk. The mapping is hand-built rather than algorithmic</span>
+<span class="c1"># because the underlying town -&gt; planning-region table has edge cases</span>
+<span class="c1"># and because the list is small enough (~17 affected cities) that an</span>
+<span class="c1"># explicit table is easier to audit than a fuzzy match.</span>
 <span class="c1"># ===============================</span>
 <span class="n">connecticut_cities_to_county</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s1">'EAST HARTFORD'</span><span class="p">:</span> <span class="s1">'CAPITOL PLANNING REGION'</span><span class="p">,</span>
@@ -8438,7 +8501,26 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">Crosswalk-driven merge of NamUs cases with the county-year population panel.</span>
+
+<span class="sd">Loads the BLS QCEW County-MSA-CSA crosswalk in three historical vintages</span>
+<span class="sd">(Dec. 2003, Feb. 2013, Jul. 2023), applies the vintage appropriate to each</span>
+<span class="sd">year so historical CBSA boundaries are respected, and emits two CSVs:</span>
+
+<span class="sd">    export/mp_term.csv   -- one row per NamUs case, joined to its</span>
+<span class="sd">                            County / MSA / CSA / State populations for the</span>
+<span class="sd">                            year of disappearance.</span>
+<span class="sd">    export/pop_term.csv  -- the population panel with MSA / CSA / State</span>
+<span class="sd">                            aggregates attached.</span>
+
+<span class="sd">The two merge helpers (`merge_pop_with_crosswalk`, `merge_cases_with_crosswalk`)</span>
+<span class="sd">handle the common case (good FIPS -&gt; direct join) plus a fallback for</span>
+<span class="sd">rows with a missing County but a usable City (city -&gt; MSA-title match,</span>
+<span class="sd">backfilling County and FIPS if the MSA contains exactly one county).</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
 
@@ -8698,7 +8780,27 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span> 
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">Mexico INEGI diagnostic and choropleth.</span>
+
+<span class="sd">Loads the raw INEGI cases dump, prints per-column missingness counts so we</span>
+<span class="sd">can see exactly which columns are usable, renders the missingness</span>
+<span class="sd">correlation heatmap (via `missingno`) that diagnoses systematic vs</span>
+<span class="sd">column-independent dropout, and produces a choropleth of valid-entry</span>
+<span class="sd">counts by Mexican state as a sanity check that the missingness budget is</span>
+<span class="sd">roughly spatially uniform.</span>
+
+<span class="sd">The functions defined here:</span>
+<span class="sd">    print_unknown_confidential_counts(df)</span>
+<span class="sd">        Per-column count of CENSORED / UNKNOWN / MISSING tokens.</span>
+<span class="sd">    plot_missing_value_correlation(df)</span>
+<span class="sd">        Wrapper around `missingno.heatmap` with our project styling.</span>
+<span class="sd">    plot_valid_entries_choropleth_shp(df, ...)</span>
+<span class="sd">        Log-color-scaled choropleth of valid (non-missing) entries by</span>
+<span class="sd">        Mexican state, joined to the OSM shapefile by state name.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span> 
 <span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span> 
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
@@ -8856,10 +8958,11 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="Scaling-Plots:">Scaling Plots:<a class="anchor-link" href="#Scaling-Plots:">¶</a></h3><p>Two flavors of scaling regression live in this section:</p>
+<h3 id="Scaling-Plots:">Scaling Plots:<a class="anchor-link" href="#Scaling-Plots:">¶</a></h3><p>Two flavors of scaling regression live in this section, followed by a version of both that keeps the places with no cases:</p>
 <ul>
-<li><strong>Temporal scaling</strong> — for each year <em>t</em> in a chosen window we re-fit $\log(\text{cases}_t) = \gamma_t + \beta_t \log(\text{pop}_t)$ and watch $\beta_t$ drift. A stable, near-linear $\beta_t \approx 1$ would mean the reporting <em>intensity</em> is roughly population-proportional and constant over time; a drifting $\beta_t$ tells us either reporting practices are changing or there's an underlying shift in <em>where</em> cases concentrate.</li>
+<li><strong>Temporal scaling</strong> — for each year <em>t</em> in a chosen window we re-fit $\log(\text{cases}_t) = \gamma_t + \beta_t \log(\text{pop}_t)$ and watch $\beta_t$ drift. A stable $\beta_t \approx 1$ would mean cases stay proportional to population from year to year, whatever the overall rate does. A drifting $\beta_t$ can mean that reporting practices or the places where cases concentrate are changing, but it can also come from the method (see the last bullet).</li>
 <li><strong>Cumulative scaling</strong> — we collapse the entire window into a single (cases, population) pair per geographic unit, fit one regression, and read off the bulk $\beta$. We do this at six geographic levels in parallel — States, Counties, CSAs, all CBSAs, MSAs only, and MicroSAs only — to see how the exponent moves as we change the unit of analysis.</li>
+<li><strong>Every place kept in</strong> — both fits above drop the places with no cases. The last cell of this section fits the counts themselves, so those places stay in. The log–log $\beta_t$ also rises when yearly cases grow, even if nothing else changes, and this cell checks for that.</li>
 </ul>
 </div>
 </div>
@@ -8873,9 +8976,9 @@ a.anchor-link {
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h5 id="Scaling-of-Cumulative-Yearly-NamUs-Cases-vs-Population-for-Select-Time-Periods:">Scaling of Cumulative Yearly NamUs Cases vs Population for Select Time Periods:<a class="anchor-link" href="#Scaling-of-Cumulative-Yearly-NamUs-Cases-vs-Population-for-Select-Time-Periods:">¶</a></h5><p>The cell below produces three figures in succession:</p>
 <ol>
-<li><strong>Cumulative monthly time series</strong> — total NamUs cases as a running sum from 2010 to 2024. The slope of this curve is the <em>reporting rate</em>; visible kinks usually correspond to changes in NamUs intake policy or new state-level participation rather than real shifts in incidence.</li>
-<li><strong>β-vs-year time series</strong> — re-fits the County-level scaling regression <em>cumulatively</em> through year <em>t</em> and plots $\beta_t$ with 95% CI error bars. A flat $\beta$ here means new cases are arriving in proportion to existing population, i.e. NamUs has reached a steady-state geographic distribution.</li>
-<li><strong>Best-vs-worst-fit scatter pair + R² time series</strong> — picks out the years with the highest and lowest in-sample R² and shows both the scatter and the R²(t) curve so we can see when the log-log relationship is tight versus noisy. Early years tend to be noisy (small N, lots of zero-case counties); recent years are tight ($R^2 &gt; 0.5$).</li>
+<li><strong>Cumulative monthly time series</strong> — total NamUs cases as a running sum from 2010 to 2024. Cases are counted by the month the person disappeared, not the month the case was reported, and only if they were still open in July 2025. Recent months can look steeper because older cases have had more time to be resolved.</li>
+<li><strong>β-vs-year time series</strong> — re-fits the County-level scaling regression on all cases through year <em>t</em> and plots $\beta_t$ with 95% CI error bars. Each point in the fit is one county in one year, and county-years with no cases are dropped. $\beta_t$ goes from 0.139 in 2010 to 0.166 in 2024. Values this low come mostly from the dropped zeros, since in every year from 1969 to 2024 at least 84% of counties have no cases. They don't show that bigger counties have fewer cases per capita.</li>
+<li><strong>Best-vs-worst-fit scatter pair + R² time series</strong> — picks out the years with the highest and lowest in-sample R² and shows a scatter for each, then the R²(t) curve. On the curve R² stays between 0.179 and 0.194, so population explains little of the spread between the county-years that are left in. The two scatters are re-fitted on that one year's cases, so the R² in their titles differs (0.169 for 2011, 0.299 for 2020), although the titles say "Cumulative".</li>
 </ol>
 </div>
 </div>
@@ -8888,7 +8991,23 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">Cumulative yearly scaling of NamUs cases vs. county population.</span>
+
+<span class="sd">For each year t in 2010-2024, fits the log-log regression</span>
+<span class="sd">    log10(cases_t) = gamma_t + beta_t * log10(pop_t)</span>
+<span class="sd">on the cumulative-through-year-t (cases, population) pair per County, and</span>
+<span class="sd">tracks how beta(t) evolves. Three figures are produced in sequence:</span>
+
+<span class="sd">    1. Cumulative monthly NamUs cases (slope = monthly reporting rate)</span>
+<span class="sd">    2. beta(t) over 2010-2024 with 95% CI error bars</span>
+<span class="sd">    3. Best-vs-worst-fit scatter pair + R-squared(t) trace</span>
+
+<span class="sd">These are the County-level counterparts of the State-level temporal</span>
+<span class="sd">analysis in scripts/us/visualization/regression_ts.py.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span> 
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">statsmodels.api</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sm</span>
@@ -9185,7 +9304,8 @@ a.anchor-link {
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h5 id="Scaling-of-Total-NamUs-over-Select-Time-Periods-vs-Population:">Scaling of Total NamUs over Select Time Periods vs Population:<a class="anchor-link" href="#Scaling-of-Total-NamUs-over-Select-Time-Periods-vs-Population:">¶</a></h5><p>This is the <strong>cumulative</strong> scaling regression — we collapse all cases in the chosen window (here, 2010–2024) down to one (cases, population) pair per CBSA and fit one log–log line. Three panels are produced: <strong>All CBSAs</strong>, <strong>MSAs only</strong>, and <strong>MicroSAs only</strong>, so we can see whether the bulk exponent changes when we restrict to larger urban cores versus smaller ones.</p>
-<p>What we expect, and roughly what we observe: $\beta$ sits a bit below 1 (sublinear) for All CBSAs and MSAs alone, meaning bigger metros report proportionally <em>fewer</em> cases per capita than smaller ones. For MicroSAs the fit gets noisier — partly because the dynamic range in population is much narrower (10k–50k cores), partly because reporting from rural-adjacent micro-areas to NamUs is more uneven. The full six-panel version (States / Counties / CSAs / All CBSAs / MSAs / MicroSAs) lives in <code>plots/regressions/cumulative/</code> for each of the three windows (1969–2024, 2000–2024, 2010–2024).</p>
+<p>$\beta$ is 0.834 [0.786, 0.883] for All CBSAs, 1.001 [0.921, 1.081] for MSAs and 0.590 [0.421, 0.759] for MicroSAs. The first and last are pulled down by the CBSAs with no cases, which this fit drops: 255 of the 980 CBSAs in these years, most of them MicroSAs. With every CBSA kept in, the Poisson $\beta$ is 0.936 [0.865, 1.007], 0.942 [0.844, 1.039] and 1.150 [0.827, 1.474], so none of the three can be told apart from 1. The six-panel figure for the same years shows 0.997 for MSAs and 0.573 for MicroSAs, because it files the few CBSAs that change type under the last type listed and this cell uses the first. The MicroSA fit is the noisiest, partly because the dynamic range in population is much narrower (10k–50k cores).</p>
+<p>The full six-panel version (States / Counties / CSAs / All CBSAs / MSAs / MicroSAs) lives in <code>plots/regressions/cumulative/</code> for each of the three windows (1969–2024, 2000–2024, 2010–2024).</p>
 </div>
 </div>
 </div>
@@ -9197,7 +9317,17 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>  
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">Cumulative scaling of NamUs cases by CBSA type (2010-2024).</span>
+
+<span class="sd">Collapses all cases in the window down to a single (cases, population)</span>
+<span class="sd">pair per CBSA, then fits the log-log regression at three panel levels:</span>
+<span class="sd">All CBSAs, MSAs only, and MicroSAs only. The point is to see whether the</span>
+<span class="sd">bulk exponent changes when we restrict to larger urban cores versus</span>
+<span class="sd">smaller ones.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>  
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.dates</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mdates</span>
@@ -9298,6 +9428,456 @@ a.anchor-link {
 </div>
 </div>
 </div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3f6c81d2">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h5 id="Scaling-with-the-Places-That-Have-No-Cases-Kept-In:">Scaling with the Places That Have No Cases Kept In:<a class="anchor-link" href="#Scaling-with-the-Places-That-Have-No-Cases-Kept-In:">¶</a></h5><p>The fits above take the logarithm of the case count, so every place with no cases is dropped. No state is lost, but 1,000 of 3,158 counties are, nearly all of them small. The small counties that stay are the ones that happened to have a case, so their rate looks higher than it is and $\beta$ comes out too low. The same happens for MicroSAs. The cell below fits the counts themselves, so a zero is an ordinary data point:</p>
+<p>$$E[\text{cases}_u] = e^{\gamma} \cdot c_u \cdot \text{pop}_u^{\beta}$$</p>
+<p>$\beta$ means the same thing as before. $c_u$ allows for places that are listed for only some of the years, such as metro areas that were created or renumbered, and is 1 for a place listed in every year. Two standard count models are fitted. <strong>Poisson</strong> follows the total number of cases, so large places carry most of the weight. <strong>Negative binomial</strong> allows places of the same size to differ by more than chance, which gives small places more weight.</p>
+<p>The count models also use each place's average population over the window, so the columns below can differ even where few places are dropped. The cell first repeats the log–log fit for comparison. For the 23,674 cases dated 1969–2024 it gives:</p>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Places with no cases</th>
+<th>Log–log fit, zeros dropped</th>
+<th>Poisson, all places</th>
+<th>Negative binomial, all places</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>States</td>
+<td>0 of 51</td>
+<td>0.880 [0.723, 1.036]</td>
+<td>0.978 [0.693, 1.263]</td>
+<td>0.731 [0.207, 1.255]</td>
+</tr>
+<tr>
+<td>Counties</td>
+<td>1,000 of 3,158</td>
+<td>0.665 [0.639, 0.691]</td>
+<td><strong>0.997 [0.947, 1.047]</strong></td>
+<td>0.843 [0.758, 0.927]</td>
+</tr>
+<tr>
+<td>CSAs</td>
+<td>3 of 214</td>
+<td>1.174 [1.091, 1.257]</td>
+<td>0.931 [0.808, 1.054]</td>
+<td>1.064 [0.971, 1.156]</td>
+</tr>
+<tr>
+<td>CBSAs</td>
+<td>137 of 1,039</td>
+<td>0.948 [0.904, 0.991]</td>
+<td>0.943 [0.881, 1.006]</td>
+<td>0.925 [0.841, 1.010]</td>
+</tr>
+<tr>
+<td>MSAs</td>
+<td>10 of 415</td>
+<td>1.027 [0.956, 1.097]</td>
+<td>0.942 [0.855, 1.028]</td>
+<td>0.982 [0.863, 1.101]</td>
+</tr>
+<tr>
+<td>MicroSAs</td>
+<td>136 of 665</td>
+<td>0.682 [0.537, 0.828]</td>
+<td>0.962 [0.622, 1.303]</td>
+<td>0.757 [0.360, 1.155]</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Rates by county size (first figure).</strong> Counties of 10,000 people or more have between 7.6 and 8.8 cases per 100,000 people over the 56 years, whatever their size. They hold 97% of all cases.</li>
+<li><strong>Why the two count models differ for counties.</strong> Counties under 10,000 people have a higher rate, about 17 per 100,000, from 664 cases. Alaska has 187 of those, and without it the rate is about 12. The negative binomial gives these counties more weight. On counties of 10,000 people or more, both models agree with $\beta = 1$.</li>
+<li><strong>A test of the methods.</strong> On simulated counties whose true $\beta$ is 1, the log–log fit gives 0.67 on average and Poisson gives 1.00.</li>
+<li><strong>Year by year (second figure).</strong> The log–log $\beta_t$ for counties rises from an average of 0.08 in the 1970s to 0.23 in the 2020s. The Poisson average stays between 0.96 and 1.06 in every decade.</li>
+</ul>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=a47e05b9">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">Scaling of U.S. NamUs cases vs. population, with zero-case places kept in.</span>
+
+<span class="sd">regressions.py fits  log10(cases_u) = gamma + beta * log10(pop_u)  by OLS.</span>
+<span class="sd">log10(0) is undefined, so every place with no cases is dropped before the fit.</span>
+<span class="sd">Over 1969-2024 that removes 1,000 of 3,158 counties, nearly all of them small.</span>
+<span class="sd">The small counties that stay are the ones that happened to have a case, so</span>
+<span class="sd">their rate looks higher than it is and beta comes out too low.</span>
+
+<span class="sd">This script fits the counts themselves, so a zero is an ordinary data point:</span>
+<span class="sd">    E[cases_u] = exp(gamma) * coverage_u * pop_u ** beta</span>
+<span class="sd">beta means the same thing as in regressions.py. coverage_u allows for places</span>
+<span class="sd">that are listed for only part of the window: metro areas are created, retired</span>
+<span class="sd">and renumbered, so are a few counties, and the population panel starts in 1990</span>
+<span class="sd">for Alaska and 2000 for Hawaii. coverage is 1 for a place listed in every year.</span>
+<span class="sd">Two count models are fitted:</span>
+
+<span class="sd">    - Poisson. Follows the total number of cases, so large places carry most of</span>
+<span class="sd">      the weight.</span>
+<span class="sd">    - Negative binomial. Allows places of the same size to differ by more than</span>
+<span class="sd">      chance, which gives small places more weight than Poisson does.</span>
+
+<span class="sd">Both get robust (HC3) 95% intervals, which allow for more spread than the model</span>
+<span class="sd">expects and for a few very large places.</span>
+
+<span class="sd">Six things are printed, in this order:</span>
+
+<span class="sd">    1. beta at the six levels of regressions.py for three windows: the OLS fit</span>
+<span class="sd">       as published, then both count models with every place kept.</span>
+<span class="sd">    2. The two count models on counties again: with counties in the same state</span>
+<span class="sd">       allowed to be related, without Alaska, and with 10,000 people or more.</span>
+<span class="sd">    3. A test of both methods on simulated counts whose true beta is 1.</span>
+<span class="sd">    4. Cases per 100,000 people by county size.</span>
+<span class="sd">    5. beta year by year, averaged by decade, for all six levels, with the share</span>
+<span class="sd">       of places that have no cases, and the national rate in a few years.</span>
+<span class="sd">    6. A test of whether the yearly OLS beta rises by itself as cases grow.</span>
+
+<span class="sd">Output:</span>
+<span class="sd">    plots/regressions/cumulative/[1969-2024]county_rates_by_size.png</span>
+<span class="sd">    plots/regressions/temporal/counties/[1969-2024]/[1969-2024]_beta_all_places_counties_annual.png</span>
+
+<span class="sd">Same code as scripts/us/visualization/regressions_all_places.py, with this</span>
+<span class="sd">notebook's file paths. Takes well under a minute.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">statsmodels.api</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sm</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.optimize</span><span class="w"> </span><span class="kn">import</span> <span class="n">minimize_scalar</span>
+
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># Load the cases and the population panel. For each year the panel lists every</span>
+<span class="c1"># place that existed, with or without cases, which is where the zeros come from.</span>
+<span class="c1"># State names are upper case in one file only, so both are upper-cased.</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="n">df_cases</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="sa">r</span><span class="s1">'F:\dsl_CLIMA\projects\submittable\missing persons\export\mp_term.csv'</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="p">{</span><span class="s1">'FIPS'</span><span class="p">:</span> <span class="nb">str</span><span class="p">},</span> <span class="n">low_memory</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">df_pop</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="sa">r</span><span class="s1">'F:\dsl_CLIMA\projects\submittable\missing persons\export\pop_term.csv'</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="p">{</span><span class="s1">'FIPS'</span><span class="p">:</span> <span class="nb">str</span><span class="p">},</span> <span class="n">low_memory</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+<span class="n">df_cases</span><span class="p">[</span><span class="s1">'DisappearanceDate'</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">df_cases</span><span class="p">[</span><span class="s1">'DisappearanceDate'</span><span class="p">])</span>
+<span class="n">df_cases</span> <span class="o">=</span> <span class="n">df_cases</span><span class="p">[</span>
+    <span class="p">(</span><span class="n">df_cases</span><span class="p">[</span><span class="s1">'DisappearanceDate'</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="s1">'1968-12-31'</span><span class="p">))</span> <span class="o">&amp;</span>
+    <span class="p">(</span><span class="n">df_cases</span><span class="p">[</span><span class="s1">'DisappearanceDate'</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="s1">'2025-01-01'</span><span class="p">))</span>
+<span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">df_cases</span><span class="p">[</span><span class="s1">'Year'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_cases</span><span class="p">[</span><span class="s1">'DisappearanceDate'</span><span class="p">]</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">year</span>
+
+<span class="k">for</span> <span class="n">df</span> <span class="ow">in</span> <span class="p">(</span><span class="n">df_cases</span><span class="p">,</span> <span class="n">df_pop</span><span class="p">):</span>
+    <span class="n">df</span><span class="p">[</span><span class="s1">'FIPS'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s1">'FIPS'</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">zfill</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+    <span class="n">df</span><span class="p">[</span><span class="s1">'State'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s1">'State'</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+
+<span class="c1"># Level -&gt; (column that names the place, its population, CBSA type to keep).</span>
+<span class="n">LEVELS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">'States'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'State'</span><span class="p">,</span> <span class="s1">'State_pop'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+    <span class="s1">'Counties'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'FIPS'</span><span class="p">,</span> <span class="s1">'County_pop'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+    <span class="s1">'CSAs'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'CSA Code'</span><span class="p">,</span> <span class="s1">'CSA_pop'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+    <span class="s1">'CBSAs'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'MSA Code'</span><span class="p">,</span> <span class="s1">'MSA_pop'</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+    <span class="s1">'MSAs'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'MSA Code'</span><span class="p">,</span> <span class="s1">'MSA_pop'</span><span class="p">,</span> <span class="s1">'MSA'</span><span class="p">),</span>
+    <span class="s1">'MicroSAs'</span><span class="p">:</span> <span class="p">(</span><span class="s1">'MSA Code'</span><span class="p">,</span> <span class="s1">'MSA_pop'</span><span class="p">,</span> <span class="s1">'MicroSA'</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="n">WINDOWS</span> <span class="o">=</span> <span class="p">[(</span><span class="mi">1969</span><span class="p">,</span> <span class="mi">2024</span><span class="p">),</span> <span class="p">(</span><span class="mi">2000</span><span class="p">,</span> <span class="mi">2024</span><span class="p">),</span> <span class="p">(</span><span class="mi">2010</span><span class="p">,</span> <span class="mi">2024</span><span class="p">)]</span>
+
+<span class="c1"># National cases per person in each year, used for coverage below.</span>
+<span class="n">national_pop</span> <span class="o">=</span> <span class="n">df_pop</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="s1">'FIPS'</span><span class="p">,</span> <span class="s1">'Year'</span><span class="p">])</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s1">'Year'</span><span class="p">)[</span><span class="s1">'County_pop'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+<span class="n">national_rate</span> <span class="o">=</span> <span class="n">df_cases</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s1">'Year'</span><span class="p">)</span><span class="o">.</span><span class="n">size</span><span class="p">()</span> <span class="o">/</span> <span class="n">national_pop</span>
+
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># The three fits. Each returns beta and its 95% confidence interval.</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">robust_interval</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    95% interval for beta from how far the counts fall from the fit. Without</span>
+<span class="sd">    groups this is HC3: each place's miss is scaled up by its pull on the line.</span>
+<span class="sd">    With groups (states), misses in the same group are added up first, so places</span>
+<span class="sd">    in one state may be related. Done by hand because statsmodels has no HC3 for</span>
+<span class="sd">    count models and returns HC0 when asked for HC1.</span>
+<span class="sd">    """</span>
+    <span class="n">X</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">mu</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">exog</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">endog</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">fittedvalues</span>
+    <span class="n">miss</span> <span class="o">=</span> <span class="p">(</span><span class="n">y</span> <span class="o">-</span> <span class="n">mu</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="n">mu</span><span class="p">)</span>
+    <span class="n">weight</span> <span class="o">=</span> <span class="n">mu</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="n">y</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">alpha</span> <span class="o">*</span> <span class="n">mu</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span>
+    <span class="n">bread</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">((</span><span class="n">X</span> <span class="o">*</span> <span class="n">weight</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">X</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">groups</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">pull</span> <span class="o">=</span> <span class="n">weight</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s1">'ij,jk,ik-&gt;i'</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">bread</span><span class="p">,</span> <span class="n">X</span><span class="p">)</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="n">X</span> <span class="o">*</span> <span class="p">(</span><span class="n">miss</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">pull</span><span class="p">))[:,</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span> <span class="o">*</span> <span class="n">miss</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">groups</span><span class="p">))</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="n">score</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">score</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">score</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span>
+    <span class="n">se</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">((</span><span class="n">bread</span> <span class="o">@</span> <span class="n">score</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">score</span> <span class="o">@</span> <span class="n">bread</span><span class="p">)[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">model</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.96</span> <span class="o">*</span> <span class="n">se</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mf">1.96</span> <span class="o">*</span> <span class="n">se</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fit_ols</span><span class="p">(</span><span class="n">cases</span><span class="p">,</span> <span class="n">pop</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The fit in regressions.py: OLS on log10, zero-case places dropped."""</span>
+    <span class="n">cases</span><span class="p">,</span> <span class="n">pop</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">cases</span><span class="p">,</span> <span class="nb">float</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pop</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span>
+    <span class="n">keep</span> <span class="o">=</span> <span class="p">(</span><span class="n">cases</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">pop</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">sm</span><span class="o">.</span><span class="n">OLS</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">cases</span><span class="p">[</span><span class="n">keep</span><span class="p">]),</span> <span class="n">sm</span><span class="o">.</span><span class="n">add_constant</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">pop</span><span class="p">[</span><span class="n">keep</span><span class="p">])))</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="o">*</span><span class="n">model</span><span class="o">.</span><span class="n">conf_int</span><span class="p">()[</span><span class="mi">1</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fit_poisson</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Poisson regression on every place."""</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">sm</span><span class="o">.</span><span class="n">add_constant</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="nb">float</span><span class="p">)))</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">sm</span><span class="o">.</span><span class="n">GLM</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span> <span class="n">X</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="n">sm</span><span class="o">.</span><span class="n">families</span><span class="o">.</span><span class="n">Poisson</span><span class="p">(),</span>
+                   <span class="n">offset</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'coverage'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="nb">float</span><span class="p">)))</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="o">*</span><span class="n">robust_interval</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="n">groups</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fit_negbin</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">groups</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Negative binomial regression on every place: variance = mu + alpha * mu^2.</span>
+<span class="sd">    alpha is the value with the highest likelihood. Also returns alpha.</span>
+<span class="sd">    """</span>
+    <span class="n">X</span> <span class="o">=</span> <span class="n">sm</span><span class="o">.</span><span class="n">add_constant</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="nb">float</span><span class="p">)))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">model</span><span class="p">(</span><span class="n">log_alpha</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">sm</span><span class="o">.</span><span class="n">GLM</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span> <span class="n">X</span><span class="p">,</span> <span class="n">offset</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'coverage'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="nb">float</span><span class="p">)),</span>
+                      <span class="n">family</span><span class="o">=</span><span class="n">sm</span><span class="o">.</span><span class="n">families</span><span class="o">.</span><span class="n">NegativeBinomial</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">log_alpha</span><span class="p">)))</span>
+
+    <span class="n">best</span> <span class="o">=</span> <span class="n">minimize_scalar</span><span class="p">(</span><span class="k">lambda</span> <span class="n">a</span><span class="p">:</span> <span class="o">-</span><span class="n">model</span><span class="p">(</span><span class="n">a</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span><span class="o">.</span><span class="n">llf</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mi">6</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">method</span><span class="o">=</span><span class="s1">'bounded'</span><span class="p">)</span><span class="o">.</span><span class="n">x</span>
+    <span class="n">fit</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">best</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">fit</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="o">*</span><span class="n">robust_interval</span><span class="p">(</span><span class="n">fit</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">best</span><span class="p">),</span> <span class="n">groups</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">best</span><span class="p">))</span>
+
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># Build (cases, population) for one level and window, two ways.</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">places_with_cases</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    As in regressions.py: only places on the case list, last population listed.</span>
+<span class="sd">    41 CBSAs switch between MSA and MicroSA. Here all their cases go under one</span>
+<span class="sd">    type; all_places() splits them by the type in the year of the case.</span>
+<span class="sd">    """</span>
+    <span class="n">key</span><span class="p">,</span> <span class="n">pop_col</span><span class="p">,</span> <span class="n">cbsa_type</span> <span class="o">=</span> <span class="n">LEVELS</span><span class="p">[</span><span class="n">level</span><span class="p">]</span>
+    <span class="n">cases</span> <span class="o">=</span> <span class="n">df_cases</span><span class="p">[</span><span class="n">df_cases</span><span class="p">[</span><span class="s1">'Year'</span><span class="p">]</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)]</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">cases</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span>
+        <span class="n">cases</span><span class="o">=</span><span class="p">(</span><span class="s1">'CaseID'</span><span class="p">,</span> <span class="s1">'count'</span><span class="p">),</span> <span class="n">pop</span><span class="o">=</span><span class="p">(</span><span class="n">pop_col</span><span class="p">,</span> <span class="s1">'last'</span><span class="p">),</span> <span class="n">cbsa_type</span><span class="o">=</span><span class="p">(</span><span class="s1">'CBSA Type'</span><span class="p">,</span> <span class="s1">'last'</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">cbsa_type</span><span class="p">:</span>
+        <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s1">'cbsa_type'</span><span class="p">]</span> <span class="o">==</span> <span class="n">cbsa_type</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">df</span><span class="o">.</span><span class="n">dropna</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">all_places</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Every place in the population panel, zeros kept. Years are weighted by the</span>
+<span class="sd">    national rate, since recent years have many more cases than early ones.</span>
+<span class="sd">    coverage is the weight of the years the place exists, so that a place created</span>
+<span class="sd">    in 2013 is not mistaken for one that had no cases for 44 years. pop is its</span>
+<span class="sd">    average population over those years, with the same weights. That makes</span>
+<span class="sd">    pop * coverage proportional to the cases a place would have at the national</span>
+<span class="sd">    rate.</span>
+<span class="sd">    """</span>
+    <span class="n">key</span><span class="p">,</span> <span class="n">pop_col</span><span class="p">,</span> <span class="n">cbsa_type</span> <span class="o">=</span> <span class="n">LEVELS</span><span class="p">[</span><span class="n">level</span><span class="p">]</span>
+    <span class="n">cases</span> <span class="o">=</span> <span class="n">df_cases</span><span class="p">[</span><span class="n">df_cases</span><span class="p">[</span><span class="s1">'Year'</span><span class="p">]</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)]</span>
+    <span class="n">pop</span> <span class="o">=</span> <span class="n">df_pop</span><span class="p">[</span><span class="n">df_pop</span><span class="p">[</span><span class="s1">'Year'</span><span class="p">]</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="n">cbsa_type</span><span class="p">:</span>
+        <span class="n">cases</span> <span class="o">=</span> <span class="n">cases</span><span class="p">[</span><span class="n">cases</span><span class="p">[</span><span class="s1">'CBSA Type'</span><span class="p">]</span> <span class="o">==</span> <span class="n">cbsa_type</span><span class="p">]</span>
+        <span class="n">pop</span> <span class="o">=</span> <span class="n">pop</span><span class="p">[</span><span class="n">pop</span><span class="p">[</span><span class="s1">'CBSA Type'</span><span class="p">]</span> <span class="o">==</span> <span class="n">cbsa_type</span><span class="p">]</span>
+    <span class="c1"># One row per place and year, so each year counts once.</span>
+    <span class="n">pop</span> <span class="o">=</span> <span class="n">pop</span><span class="o">.</span><span class="n">dropna</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="n">key</span><span class="p">])</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">([</span><span class="n">key</span><span class="p">,</span> <span class="s1">'Year'</span><span class="p">])</span>
+    <span class="n">share</span> <span class="o">=</span> <span class="n">pop</span><span class="p">[</span><span class="s1">'Year'</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">national_rate</span> <span class="o">/</span> <span class="n">national_rate</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+    <span class="n">coverage</span> <span class="o">=</span> <span class="n">share</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">pop</span><span class="p">[</span><span class="n">key</span><span class="p">])</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s1">'pop'</span><span class="p">:</span> <span class="p">(</span><span class="n">share</span> <span class="o">*</span> <span class="n">pop</span><span class="p">[</span><span class="n">pop_col</span><span class="p">])</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">pop</span><span class="p">[</span><span class="n">key</span><span class="p">])</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">coverage</span><span class="p">,</span>
+                       <span class="s1">'coverage'</span><span class="p">:</span> <span class="n">coverage</span><span class="p">})</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">cases</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">size</span><span class="p">()</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="s1">'cases'</span><span class="p">))</span><span class="o">.</span><span class="n">fillna</span><span class="p">({</span><span class="s1">'cases'</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">show</span><span class="p">(</span><span class="n">fit</span><span class="p">):</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">fit</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> [</span><span class="si">{</span><span class="n">fit</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">fit</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">]"</span>
+
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># 1. beta at every level and window: published fit, then the count models.</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"1. beta [95% CI] by window and level"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">WINDOWS</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">level</span> <span class="ow">in</span> <span class="n">LEVELS</span><span class="p">:</span>
+        <span class="n">old</span><span class="p">,</span> <span class="n">new</span> <span class="o">=</span> <span class="n">places_with_cases</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">),</span> <span class="n">all_places</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">end</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">level</span><span class="si">:</span><span class="s2">&lt;9</span><span class="si">}</span><span class="s2"> zero cases: </span><span class="si">{</span><span class="p">(</span><span class="n">new</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">:</span><span class="s2">&gt;5,</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">new</span><span class="p">)</span><span class="si">:</span><span class="s2">&gt;5,</span><span class="si">}</span><span class="s2">"</span>
+              <span class="sa">f</span><span class="s2">"  | part of the window only: </span><span class="si">{</span><span class="p">(</span><span class="n">new</span><span class="p">[</span><span class="s1">'coverage'</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0.9999</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">:</span><span class="s2">&gt;3,</span><span class="si">}</span><span class="s2">"</span>
+              <span class="sa">f</span><span class="s2">"  | OLS, zeros dropped </span><span class="si">{</span><span class="n">show</span><span class="p">(</span><span class="n">fit_ols</span><span class="p">(</span><span class="n">old</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">],</span><span class="w"> </span><span class="n">old</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]))</span><span class="si">}</span><span class="s2">"</span>
+              <span class="sa">f</span><span class="s2">"  | Poisson </span><span class="si">{</span><span class="n">show</span><span class="p">(</span><span class="n">fit_poisson</span><span class="p">(</span><span class="n">new</span><span class="p">))</span><span class="si">}</span><span class="s2">  | neg. binomial </span><span class="si">{</span><span class="n">show</span><span class="p">(</span><span class="n">fit_negbin</span><span class="p">(</span><span class="n">new</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># 2. The two count models disagree on all counties because they weigh the</span>
+<span class="c1">#    smallest ones differently. How much hangs on those, on Alaska, and on</span>
+<span class="c1">#    treating counties in the same state as unrelated? The first two digits of</span>
+<span class="c1">#    a FIPS code are the state; 02 is Alaska.</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="n">counties</span> <span class="o">=</span> <span class="n">all_places</span><span class="p">(</span><span class="s1">'Counties'</span><span class="p">,</span> <span class="mi">1969</span><span class="p">,</span> <span class="mi">2024</span><span class="p">)</span>
+<span class="n">state</span> <span class="o">=</span> <span class="n">counties</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">str</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+<span class="n">larger</span> <span class="o">=</span> <span class="n">counties</span><span class="p">[</span><span class="n">counties</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">10_000</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">2. Counties, 1969-2024"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">df</span><span class="p">,</span> <span class="n">groups</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="s2">"all, as above"</span><span class="p">,</span> <span class="n">counties</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"all, counties in a state may be related"</span><span class="p">,</span> <span class="n">counties</span><span class="p">,</span> <span class="n">state</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"without Alaska"</span><span class="p">,</span> <span class="n">counties</span><span class="p">[</span><span class="n">state</span> <span class="o">!=</span> <span class="s1">'02'</span><span class="p">],</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"10,000 people or more"</span><span class="p">,</span> <span class="n">larger</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"10,000 or more, counties in a state may be related"</span><span class="p">,</span> <span class="n">larger</span><span class="p">,</span> <span class="n">larger</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">str</span><span class="p">[:</span><span class="mi">2</span><span class="p">])):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;51</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">df</span><span class="p">)</span><span class="si">:</span><span class="s2">&gt;5,</span><span class="si">}</span><span class="s2"> counties, </span><span class="si">{</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">counties</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">:</span><span class="s2">&gt;4.0%</span><span class="si">}</span><span class="s2"> of cases"</span>
+          <span class="sa">f</span><span class="s2">"  | Poisson </span><span class="si">{</span><span class="n">show</span><span class="p">(</span><span class="n">fit_poisson</span><span class="p">(</span><span class="n">df</span><span class="p">,</span><span class="w"> </span><span class="n">groups</span><span class="p">))</span><span class="si">}</span><span class="s2">  | neg. binomial </span><span class="si">{</span><span class="n">show</span><span class="p">(</span><span class="n">fit_negbin</span><span class="p">(</span><span class="n">df</span><span class="p">,</span><span class="w"> </span><span class="n">groups</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># 3. Which method recovers a beta of 1? Simulate counts in which cases are</span>
+<span class="c1">#    proportional to population, with the spread between counties that the</span>
+<span class="c1">#    negative binomial found, and fit them both ways. The real counts are fitted</span>
+<span class="c1">#    by OLS on the same average populations, so the two can be compared.</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">alpha</span> <span class="o">=</span> <span class="n">fit_negbin</span><span class="p">(</span><span class="n">counties</span><span class="p">)[</span><span class="mi">3</span><span class="p">]</span>
+<span class="n">exposure</span> <span class="o">=</span> <span class="n">counties</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]</span> <span class="o">*</span> <span class="n">counties</span><span class="p">[</span><span class="s1">'coverage'</span><span class="p">]</span>  <span class="c1"># cases at the national rate, up to a constant</span>
+<span class="n">expected</span> <span class="o">=</span> <span class="p">(</span><span class="n">counties</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">*</span> <span class="n">exposure</span> <span class="o">/</span> <span class="n">exposure</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+<span class="n">simulated</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">200</span><span class="p">):</span>
+    <span class="n">fake</span> <span class="o">=</span> <span class="n">counties</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">cases</span><span class="o">=</span><span class="n">rng</span><span class="o">.</span><span class="n">poisson</span><span class="p">(</span><span class="n">expected</span> <span class="o">*</span> <span class="n">rng</span><span class="o">.</span><span class="n">gamma</span><span class="p">(</span><span class="mi">1</span> <span class="o">/</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">expected</span><span class="p">))))</span>
+    <span class="n">simulated</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">fit_ols</span><span class="p">(</span><span class="n">fake</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">],</span> <span class="n">fake</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">])[</span><span class="mi">0</span><span class="p">],</span> <span class="n">fit_poisson</span><span class="p">(</span><span class="n">fake</span><span class="p">)[</span><span class="mi">0</span><span class="p">]))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">3. Counties simulated with a true beta of 1 (200 runs)"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">((</span><span class="s1">'OLS, zeros dropped'</span><span class="p">,</span> <span class="s1">'Poisson, all places'</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="n">simulated</span><span class="p">)):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"   </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> mean </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">, middle 95% "</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">values</span><span class="p">,</span><span class="w"> </span><span class="mf">2.5</span><span class="p">)</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">values</span><span class="p">,</span><span class="w"> </span><span class="mf">97.5</span><span class="p">)</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"   Real counts, OLS on the same populations: </span><span class="si">{</span><span class="n">show</span><span class="p">(</span><span class="n">fit_ols</span><span class="p">(</span><span class="n">counties</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">],</span><span class="w"> </span><span class="n">counties</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]))</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># 4. Cases per 100,000 people by county size, with 95% intervals from</span>
+<span class="c1">#    resampling the counties in each group (4,000 draws).</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">rate_with_interval</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">draws</span><span class="o">=</span><span class="mi">4000</span><span class="p">):</span>
+    <span class="n">cases</span><span class="p">,</span> <span class="n">people</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]</span> <span class="o">*</span> <span class="n">df</span><span class="p">[</span><span class="s1">'coverage'</span><span class="p">])</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+    <span class="n">pick</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">df</span><span class="p">),</span> <span class="p">(</span><span class="n">draws</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">df</span><span class="p">)))</span>
+    <span class="n">rates</span> <span class="o">=</span> <span class="mf">1e5</span> <span class="o">*</span> <span class="n">cases</span><span class="p">[</span><span class="n">pick</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">people</span><span class="p">[</span><span class="n">pick</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="mf">1e5</span> <span class="o">*</span> <span class="n">cases</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">people</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">rates</span><span class="p">,</span> <span class="p">[</span><span class="mf">2.5</span><span class="p">,</span> <span class="mf">97.5</span><span class="p">]))</span>
+
+
+<span class="n">edges</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mf">1e4</span><span class="p">,</span> <span class="mf">2.5e4</span><span class="p">,</span> <span class="mf">5e4</span><span class="p">,</span> <span class="mf">1e5</span><span class="p">,</span> <span class="mf">2.5e5</span><span class="p">,</span> <span class="mf">1e6</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">]</span>
+<span class="n">sizes</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'under 10k'</span><span class="p">,</span> <span class="s1">'10k to 25k'</span><span class="p">,</span> <span class="s1">'25k to 50k'</span><span class="p">,</span> <span class="s1">'50k to 100k'</span><span class="p">,</span> <span class="s1">'100k to 250k'</span><span class="p">,</span> <span class="s1">'250k to 1M'</span><span class="p">,</span> <span class="s1">'over 1M'</span><span class="p">]</span>
+<span class="n">counties</span><span class="p">[</span><span class="s1">'size'</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">cut</span><span class="p">(</span><span class="n">counties</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">],</span> <span class="n">edges</span><span class="p">,</span> <span class="n">labels</span><span class="o">=</span><span class="n">sizes</span><span class="p">,</span> <span class="n">right</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+<span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">size</span><span class="p">,</span> <span class="n">df</span> <span class="ow">in</span> <span class="n">counties</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s1">'size'</span><span class="p">,</span> <span class="n">observed</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+    <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">size</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">df</span><span class="p">),</span> <span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="nb">int</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span>
+                 <span class="o">*</span><span class="n">rate_with_interval</span><span class="p">(</span><span class="n">df</span><span class="p">),</span> <span class="o">*</span><span class="n">rate_with_interval</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">])))</span>
+<span class="n">rates</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s1">'size'</span><span class="p">,</span> <span class="s1">'counties'</span><span class="p">,</span> <span class="s1">'zero cases'</span><span class="p">,</span> <span class="s1">'cases'</span><span class="p">,</span> <span class="s1">'rate'</span><span class="p">,</span> <span class="s1">'low'</span><span class="p">,</span> <span class="s1">'high'</span><span class="p">,</span>
+                                    <span class="s1">'rate, zeros dropped'</span><span class="p">,</span> <span class="s1">'low '</span><span class="p">,</span> <span class="s1">'high '</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">4. Cases per 100,000 people by county size, 1969-2024 "</span>
+      <span class="sa">f</span><span class="s2">"(whole country, yearly rates added up: </span><span class="si">{</span><span class="mf">1e5</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">national_rate</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">rates</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">to_string</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+<span class="n">small</span> <span class="o">=</span> <span class="n">counties</span><span class="p">[</span><span class="n">counties</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">10_000</span><span class="p">]</span>
+<span class="n">alaska</span> <span class="o">=</span> <span class="n">small</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">str</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'02'</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"   under 10k: Alaska has </span><span class="si">{</span><span class="n">alaska</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2"> of these counties and </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">small</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">][</span><span class="n">alaska</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span><span class="si">}</span><span class="s2"> of the "</span>
+      <span class="s2">"cases; without Alaska the rate is </span><span class="si">{:.1f}</span><span class="s2"> [</span><span class="si">{:.1f}</span><span class="s2">, </span><span class="si">{:.1f}</span><span class="s2">]"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="o">*</span><span class="n">rate_with_interval</span><span class="p">(</span><span class="n">small</span><span class="p">[</span><span class="o">~</span><span class="n">alaska</span><span class="p">])))</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># 5. beta year by year at every level, the published way and with Poisson.</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">level</span><span class="p">,</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">pop_col</span><span class="p">,</span> <span class="n">cbsa_type</span><span class="p">)</span> <span class="ow">in</span> <span class="n">LEVELS</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">year</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1969</span><span class="p">,</span> <span class="mi">2025</span><span class="p">):</span>
+        <span class="n">df</span> <span class="o">=</span> <span class="n">all_places</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="n">year</span><span class="p">,</span> <span class="n">year</span><span class="p">)</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">level</span><span class="p">,</span> <span class="n">year</span><span class="p">,</span> <span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span>
+                     <span class="o">*</span><span class="n">fit_ols</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">],</span> <span class="n">df</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">]),</span> <span class="o">*</span><span class="n">fit_poisson</span><span class="p">(</span><span class="n">df</span><span class="p">)))</span>
+<span class="n">annual</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s1">'level'</span><span class="p">,</span> <span class="s1">'year'</span><span class="p">,</span> <span class="s1">'share with zero cases'</span><span class="p">,</span> <span class="s1">'OLS'</span><span class="p">,</span> <span class="s1">'ols_low'</span><span class="p">,</span> <span class="s1">'ols_high'</span><span class="p">,</span>
+                                     <span class="s1">'Poisson'</span><span class="p">,</span> <span class="s1">'poisson_low'</span><span class="p">,</span> <span class="s1">'poisson_high'</span><span class="p">])</span>
+<span class="n">annual</span><span class="p">[</span><span class="s1">'decade'</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">annual</span><span class="p">[</span><span class="s1">'year'</span><span class="p">]</span> <span class="o">//</span> <span class="mi">10</span> <span class="o">*</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'s'</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">5. beta fitted on each year's cases, averaged by decade (1960s is 1969 only)"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">annual</span><span class="o">.</span><span class="n">pivot_table</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s1">'decade'</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s1">'level'</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                         <span class="n">values</span><span class="o">=</span><span class="p">[</span><span class="s1">'OLS'</span><span class="p">,</span> <span class="s1">'Poisson'</span><span class="p">,</span> <span class="s1">'share with zero cases'</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">to_string</span><span class="p">())</span>
+<span class="n">no_alaska</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">({</span><span class="n">year</span><span class="p">:</span> <span class="n">fit_poisson</span><span class="p">(</span><span class="n">all_places</span><span class="p">(</span><span class="s1">'States'</span><span class="p">,</span> <span class="n">year</span><span class="p">,</span> <span class="n">year</span><span class="p">)</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="s1">'ALASKA'</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s1">'ignore'</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span>
+                       <span class="k">for</span> <span class="n">year</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1969</span><span class="p">,</span> <span class="mi">2025</span><span class="p">)})</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"   States without Alaska, whose population is listed from 1990, Poisson: "</span>
+      <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">decade</span><span class="si">}</span><span class="s2">s </span><span class="si">{</span><span class="n">beta</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">decade</span><span class="p">,</span> <span class="n">beta</span> <span class="ow">in</span> <span class="n">no_alaska</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">no_alaska</span><span class="o">.</span><span class="n">index</span> <span class="o">//</span> <span class="mi">10</span> <span class="o">*</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">()))</span>
+<span class="n">one</span> <span class="o">=</span> <span class="n">annual</span><span class="p">[</span><span class="n">annual</span><span class="p">[</span><span class="s1">'level'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'Counties'</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"   counties, single years: OLS </span><span class="si">{</span><span class="n">one</span><span class="p">[</span><span class="s1">'OLS'</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">one</span><span class="p">[</span><span class="s1">'OLS'</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">, "</span>
+      <span class="sa">f</span><span class="s2">"Poisson </span><span class="si">{</span><span class="n">one</span><span class="p">[</span><span class="s1">'Poisson'</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">one</span><span class="p">[</span><span class="s1">'Poisson'</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"   national cases per 100,000 people in one year: "</span>
+      <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">year</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="mf">1e5</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">national_rate</span><span class="p">[</span><span class="n">year</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">year</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1970</span><span class="p">,</span> <span class="mi">2000</span><span class="p">,</span> <span class="mi">2006</span><span class="p">,</span> <span class="mi">2015</span><span class="p">,</span> <span class="mi">2024</span><span class="p">)))</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># 6. Would the yearly OLS beta rise even if nothing changed but the number of</span>
+<span class="c1">#    cases? Give every place a fixed share of the cases (its 1969-2024 share),</span>
+<span class="c1">#    deal out each year's real total by those shares, and fit OLS each year.</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">level</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'States'</span><span class="p">,</span> <span class="s1">'Counties'</span><span class="p">):</span>
+    <span class="n">share</span> <span class="o">=</span> <span class="n">all_places</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="mi">1969</span><span class="p">,</span> <span class="mi">2024</span><span class="p">)[</span><span class="s1">'cases'</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">year</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1969</span><span class="p">,</span> <span class="mi">2025</span><span class="p">):</span>
+        <span class="n">df</span> <span class="o">=</span> <span class="n">all_places</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="n">year</span><span class="p">,</span> <span class="n">year</span><span class="p">)</span>
+        <span class="n">fixed</span> <span class="o">=</span> <span class="n">share</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">index</span><span class="p">)</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">draws</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">multinomial</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span> <span class="n">fixed</span> <span class="o">/</span> <span class="n">fixed</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="n">size</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">level</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">year</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="mi">10</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">10</span><span class="si">}</span><span class="s2">s"</span><span class="p">,</span> <span class="n">fit_ols</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'cases'</span><span class="p">],</span> <span class="n">df</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">])[</span><span class="mi">0</span><span class="p">],</span>
+                     <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="n">fit_ols</span><span class="p">(</span><span class="n">draw</span><span class="p">,</span> <span class="n">df</span><span class="p">[</span><span class="s1">'pop'</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">draw</span> <span class="ow">in</span> <span class="n">draws</span><span class="p">])))</span>
+<span class="n">fixed_share</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s1">'level'</span><span class="p">,</span> <span class="s1">'decade'</span><span class="p">,</span> <span class="s1">'OLS, real cases'</span><span class="p">,</span> <span class="s1">'OLS, fixed shares'</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">6. Yearly OLS beta by decade: real cases, and simulated cases with fixed shares"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">fixed_share</span><span class="o">.</span><span class="n">pivot_table</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s1">'decade'</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s1">'level'</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">to_string</span><span class="p">())</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># Figures. Same two colours in both: red for the published method (zeros</span>
+<span class="c1"># dropped), blue for every county kept.</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="n">RED</span><span class="p">,</span> <span class="n">BLUE</span> <span class="o">=</span> <span class="s1">'#C0504D'</span><span class="p">,</span> <span class="s1">'#1F4E79'</span>
+<span class="n">settings_before</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>  <span class="c1"># put back below, so later cells look the same</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="s1">'font.size'</span><span class="p">:</span> <span class="mi">11</span><span class="p">,</span> <span class="s1">'axes.spines.top'</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s1">'axes.spines.right'</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">layout</span><span class="o">=</span><span class="s1">'constrained'</span><span class="p">)</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rates</span><span class="p">))</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">errorbar</span><span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="mf">0.12</span><span class="p">,</span> <span class="n">rates</span><span class="p">[</span><span class="s1">'rate, zeros dropped'</span><span class="p">],</span>
+            <span class="n">yerr</span><span class="o">=</span><span class="p">[</span><span class="n">rates</span><span class="p">[</span><span class="s1">'rate, zeros dropped'</span><span class="p">]</span> <span class="o">-</span> <span class="n">rates</span><span class="p">[</span><span class="s1">'low '</span><span class="p">],</span> <span class="n">rates</span><span class="p">[</span><span class="s1">'high '</span><span class="p">]</span> <span class="o">-</span> <span class="n">rates</span><span class="p">[</span><span class="s1">'rate, zeros dropped'</span><span class="p">]],</span>
+            <span class="n">fmt</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">RED</span><span class="p">,</span> <span class="n">mfc</span><span class="o">=</span><span class="s1">'white'</span><span class="p">,</span> <span class="n">ms</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span> <span class="n">mew</span><span class="o">=</span><span class="mf">1.6</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.3</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Only counties with a case'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">errorbar</span><span class="p">(</span><span class="n">x</span> <span class="o">+</span> <span class="mf">0.12</span><span class="p">,</span> <span class="n">rates</span><span class="p">[</span><span class="s1">'rate'</span><span class="p">],</span> <span class="n">yerr</span><span class="o">=</span><span class="p">[</span><span class="n">rates</span><span class="p">[</span><span class="s1">'rate'</span><span class="p">]</span> <span class="o">-</span> <span class="n">rates</span><span class="p">[</span><span class="s1">'low'</span><span class="p">],</span> <span class="n">rates</span><span class="p">[</span><span class="s1">'high'</span><span class="p">]</span> <span class="o">-</span> <span class="n">rates</span><span class="p">[</span><span class="s1">'rate'</span><span class="p">]],</span>
+            <span class="n">fmt</span><span class="o">=</span><span class="s1">'s'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">BLUE</span><span class="p">,</span> <span class="n">ms</span><span class="o">=</span><span class="mf">6.5</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.3</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'All counties'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_yscale</span><span class="p">(</span><span class="s1">'log'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">([</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">50</span><span class="p">],</span> <span class="p">[</span><span class="s1">'5'</span><span class="p">,</span> <span class="s1">'10'</span><span class="p">,</span> <span class="s1">'20'</span><span class="p">,</span> <span class="s1">'50'</span><span class="p">])</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">minorticks_off</span><span class="p">()</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mf">4.5</span><span class="p">,</span> <span class="mi">80</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xticks</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'size'</span><span class="p">]</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'zero cases'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'counties'</span><span class="p">]</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rates</span><span class="o">.</span><span class="n">iterrows</span><span class="p">()],</span> <span class="n">fontsize</span><span class="o">=</span><span class="mf">9.5</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'y'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'#E4E4E4'</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_axisbelow</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">'People in the county, and how many of those counties have no cases'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s1">'NamUs cases per 100,000 people [1969-2024]'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">'Dropping counties with no cases raises the rate in small ones'</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="s1">'left'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="s1">'upper right'</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="sa">r</span><span class="s1">'F:\dsl_CLIMA\projects\submittable\missing persons\plots\regressions\cumulative\[1969-2024]county_rates_by_size.png'</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">layout</span><span class="o">=</span><span class="s1">'constrained'</span><span class="p">)</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">annual</span><span class="p">[</span><span class="n">annual</span><span class="p">[</span><span class="s1">'level'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'Counties'</span><span class="p">]</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">axhline</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'#6B6B6B'</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">ls</span><span class="o">=</span><span class="s1">'--'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'year'</span><span class="p">],</span> <span class="n">df</span><span class="p">[</span><span class="s1">'poisson_low'</span><span class="p">],</span> <span class="n">df</span><span class="p">[</span><span class="s1">'poisson_high'</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="n">BLUE</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.18</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'year'</span><span class="p">],</span> <span class="n">df</span><span class="p">[</span><span class="s1">'Poisson'</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="n">BLUE</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'s'</span><span class="p">,</span> <span class="n">ms</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.4</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'All counties (Poisson)'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'year'</span><span class="p">],</span> <span class="n">df</span><span class="p">[</span><span class="s1">'ols_low'</span><span class="p">],</span> <span class="n">df</span><span class="p">[</span><span class="s1">'ols_high'</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="n">RED</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.18</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'year'</span><span class="p">],</span> <span class="n">df</span><span class="p">[</span><span class="s1">'OLS'</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="n">RED</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">mfc</span><span class="o">=</span><span class="s1">'white'</span><span class="p">,</span> <span class="n">ms</span><span class="o">=</span><span class="mf">4.5</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.4</span><span class="p">,</span>
+        <span class="n">label</span><span class="o">=</span><span class="s1">'Only counties with a case (OLS on logs)'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="mi">1968</span><span class="p">,</span> <span class="mi">2025</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'y'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'#E4E4E4'</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_axisbelow</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">'Year of the cases'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s1">'Scaling exponent β, counties'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"With every county kept, each year's β stays near 1"</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="s1">'left'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="s1">'upper left'</span><span class="p">,</span> <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">))</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="sa">r</span><span class="s1">'F:\dsl_CLIMA\projects\submittable\missing persons\plots\regressions\temporal\counties\[1969-2024]\[1969-2024]_beta_all_places_counties_annual.png'</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
+
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">settings_before</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
 <div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d9b2e9ca">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
@@ -9327,7 +9907,15 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>  
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">CBSA-type distribution bar chart for NamUs cases.</span>
+
+<span class="sd">Counts cases by CBSA type (MSA / MicroSA / None for counties not in any</span>
+<span class="sd">CBSA) and renders the breakdown. Sanity-checks the case-mass distribution</span>
+<span class="sd">before partitioning into MSA-only and MicroSA-only scaling regressions.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>  
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 
 <span class="n">df_primary</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="sa">r</span><span class="s1">'F:\dsl_CLIMA\projects\submittable\missing persons\export\mp_term.csv'</span><span class="p">)</span>
@@ -9430,7 +10018,17 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">County- and state-level choropleths of cumulative NamUs cases (1969-2024).</span>
+
+<span class="sd">Two log-color-scaled maps of the continental U.S. (Alaska, Hawaii, and</span>
+<span class="sd">Puerto Rico excluded so the bounding box stays tight). The county-level</span>
+<span class="sd">map is where the spatial story shows up most cleanly -- visible</span>
+<span class="sd">concentrations along the Mexican border, the I-5 corridor, the I-10</span>
+<span class="sd">corridor, and the Eastern Seaboard.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
@@ -9656,7 +10254,16 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">Sex distribution pie chart for NamUs cases.</span>
+
+<span class="sd">Conditional on a usable Sex field over the window, with rows whose Sex</span>
+<span class="sd">tokenized to MISSING / UNKNOWN / CENSORED dropped *before* computing</span>
+<span class="sd">percentages. The chart shows the conditional distribution among usable</span>
+<span class="sd">records, not the raw distribution.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 
 <span class="n">df_namus</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span>
@@ -9731,7 +10338,22 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">Age x sex population pyramid for NamUs cases.</span>
+
+<span class="sd">Census-style pyramid with male on the left and female on the right. Two</span>
+<span class="sd">non-obvious details:</span>
+
+<span class="sd">    1. The pyramid is over the subject's *current* age, not their age at</span>
+<span class="sd">       disappearance. A person who disappeared at 25 in 1990 shows up in</span>
+<span class="sd">       the 55-59 bin if their case is still open.</span>
+
+<span class="sd">    2. NamUs reports CurrentMinAge and CurrentMaxAge rather than a single</span>
+<span class="sd">       age. We expand each record into every age bin that overlaps the</span>
+<span class="sd">       reported interval to preserve that uncertainty.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.ticker</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mtick</span>
@@ -9866,7 +10488,16 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">Ethnicity distribution bar chart for NamUs cases.</span>
+
+<span class="sd">Horizontal bar chart of the cumulative ethnicity breakdown, with</span>
+<span class="sd">categories holding less than 3% of total cases rolled up into an "Other"</span>
+<span class="sd">bucket so the long tail of rarely-reported labels doesn't crowd the</span>
+<span class="sd">y-axis.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 
 <span class="n">df_namus</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span>
@@ -9983,7 +10614,7 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="sd">"""</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
 
 <span class="sd">This script creates a bar chart showing the trend of the rate of</span>
 <span class="sd">missing people for the specified state in Mexico.</span>
@@ -10213,7 +10844,7 @@ a.anchor-link {
                 <span class="n">yref</span><span class="o">=</span><span class="s2">"paper"</span><span class="p">,</span>
                 <span class="n">xanchor</span><span class="o">=</span><span class="s2">"right"</span><span class="p">,</span>
                 <span class="n">yanchor</span><span class="o">=</span><span class="s2">"top"</span><span class="p">,</span>
-                <span class="n">text</span><span class="o">=</span><span class="s2">"🧁 @lapanquecita"</span><span class="p">,</span>
+                <span class="n">text</span><span class="o">=</span><span class="s2">" @lapanquecita"</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">],</span>
     <span class="p">)</span>
@@ -10253,7 +10884,24 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
+<span class="sd">Demographic visualizations for the Mexico INEGI dataset.</span>
+
+<span class="sd">Two figures produced from the raw INEGI cases dump:</span>
+
+<span class="sd">    1. Pie chart of the sex distribution. CONFIDENTIAL / MISSING rows are</span>
+<span class="sd">       deliberately *not* dropped, so the chart honestly shows the</span>
+<span class="sd">       censorship overlay (~37% of records) rather than pretending the</span>
+<span class="sd">       conditional distribution among non-censored cases is the same as</span>
+<span class="sd">       the overall one.</span>
+
+<span class="sd">    2. Histogram of age at incidence, computed as</span>
+<span class="sd">       (DATE_OF_INCIDENCE - DATE_OF_BIRTH) / 365. Because both date</span>
+<span class="sd">       columns are sparse the usable sample is ~47k records out of the</span>
+<span class="sd">       129,830 total.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
 
@@ -10367,16 +11015,17 @@ a.anchor-link {
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h1 id="Results-&amp;-Discussion:">Results &amp; Discussion:<a class="anchor-link" href="#Results-&amp;-Discussion:">¶</a></h1><p>Pulling the figures together, three findings worth flagging:</p>
 <ul>
-<li><strong>U.S. cumulative scaling is sublinear-to-near-linear at every aggregation level.</strong> Across States, Counties, CSAs, and CBSAs over 1969–2024, $\beta$ sits in a narrow band roughly between <strong>0.75 and 1.0</strong>, with the tightest fits ($R^2 &gt; 0.85$) at the State and CSA levels. The interpretation: at the bulk level, U.S. missing persons cases scale almost-but-not-quite linearly with population — bigger places report proportionally <em>slightly fewer</em> cases per capita than smaller ones. That mild sublinearity contrasts with the <em>superlinear</em> scaling typically reported for violent crime in the urban scaling literature, and is more consistent with what one would expect from a <em>reporting-driven</em> signal: small jurisdictions are more likely to flag a long-term missing person to NamUs (whose mandate is unidentified persons and unresolved cases), while large jurisdictions resolve more cases in-house through local databases.</li>
-<li><strong>The temporal $\beta(t)$ for U.S. states is stable but slowly drifting downward</strong> over 1969–2024, with year-over-year confidence intervals that widen markedly in the pre-1990 era (sparse N) and narrow after ~2000. This is consistent with a NamUs database that has <em>roughly</em> reached a steady-state geographic distribution since the 2010s, with small annual drift attributable to changing state participation rather than real shifts in disappearance rates. The $R^2(t)$ curve confirms this: post-2005 fits are uniformly tight, pre-2000 fits scatter.</li>
+<li><strong>U.S. cases are close to proportional to population.</strong> With every place kept in, the Poisson $\beta$ for 1969–2024 is between <strong>0.93 and 1.00</strong> at all six levels, and 0.997 (95% CI $[0.947, 1.047]$) for counties. The negative binomial model gives 0.843 for counties. That value depends on the smallest counties, especially those in Alaska, and its interval just reaches 1 once counties in the same state are allowed to be related. The log–log fit gives 0.665 for counties, but it drops the 1,000 counties with no cases and comes out too low.</li>
+<li><strong>Most of the rise in the yearly U.S. $\beta(t)$ comes from the method.</strong> The yearly log–log fits rise over time: the State average goes from 0.45 in the 1970s to 0.96 in the 2020s. In a simulation where every state keeps a fixed share of the cases, that average still goes from 0.48 to 0.88, only because yearly cases grow. Fitted with Poisson on every place, the County average stays between 0.96 and 1.06 in every decade. The State average moves more, from 0.84 to 1.10, partly because Alaska enters the population table only in 1990.</li>
 <li><strong>Mexico's per-100k rate has risen by a factor of ~37 in twenty years.</strong> The national rate climbs from 0.16 per 100,000 in 2006 to 5.89 per 100,000 in 2024, with a clear step-up after 2009. The cumulative state-level scaling exponent is $\beta_{MX} \approx 1.11$ with 95% CI $[0.66, 1.57]$ and $R^2 = 0.455$ — the point estimate is mildly <strong>superlinear</strong> but the CI doesn't exclude 1, so taken alone it's not strong evidence against per-capita scaling. The more striking finding is the <em>sign</em> of the point estimate combined with Mexico's runaway per-100k rate: even if $\beta_{MX} \approx 1$, the <em>intercept</em> $\gamma$ is climbing rapidly year-over-year, which is the formal signature of a country in the middle of an active crisis rather than a stable reporting regime.</li>
 </ul>
 <h3 id="Caveats:">Caveats:<a class="anchor-link" href="#Caveats:">¶</a></h3><ul>
-<li><strong>Reporting vs. incidence.</strong> Both NamUs and INEGI count <em>reports</em>, not the true underlying incidence of disappearance. A jurisdiction that doesn't file to NamUs simply doesn't appear in our denominator; a Mexican state that suppresses or delays reporting will show artificially low rates. This is the fundamental limit on causal inference from this data.</li>
+<li><strong>Reporting vs. incidence.</strong> Both NamUs and INEGI count <em>reports</em>, not the true underlying incidence of disappearance. A jurisdiction that doesn't file to NamUs looks the same as one with no cases, so a U.S. $\beta$ near 1 describes what is recorded and could hide a real pattern; a Mexican state that suppresses or delays reporting will show artificially low rates. This is the fundamental limit on causal inference from this data.</li>
 <li><strong>Mexico's missingness budget.</strong> As noted at the top, ~43% of INEGI rows are missing <code>DATE_OF_INCIDENCE</code> and ~41% are missing <code>MUNICIPALITY</code>. We compensate by restricting Mexico analyses to cumulative state-level aggregates, which the data <em>can</em> support, but any year-resolved or municipality-resolved Mexican analysis should be treated with skepticism.</li>
 <li><strong>NamUs's coverage gap.</strong> NamUs is a <em>voluntary</em> federal database — state participation varies, and many cases that are listed in NCIC never make it to NamUs. The 25,532-case count we work with is therefore a lower bound on the true U.S. missing persons population.</li>
 </ul>
-<h3 id="Significance:">Significance:<a class="anchor-link" href="#Significance:">¶</a></h3><p>Even with the caveats above, the scaling exponents quantify something that's otherwise only argued qualitatively: that the <em>shape</em> of the missing persons problem differs structurally between a country with a stable reporting regime (the U.S., where bigger places report slightly fewer cases per capita) and one in the middle of an active crisis (Mexico, where the per-100k rate is climbing at a near-exponential pace and where state-level totals scale at or above linearly with population). A scaling regression on (cases, population) is one of the few quantitative fingerprints of that crisis you can extract from a heavily redacted dataset, and it can in principle be re-run on any country with state-level case counts and population estimates.</p>
+<h3 id="Significance:">Significance:<a class="anchor-link" href="#Significance:">¶</a></h3><p>The scaling exponents put a number on how recorded cases are spread across places of different size, and the U.S. result shows how much that number can depend on the places with no cases. They do not separate the two countries. At the state level the log–log intervals overlap and both include 1: $[0.723, 1.036]$ for the U.S. and $[0.659, 1.567]$ for Mexico.</p>
+<p>What does differ is how fast the yearly records rise: from 0.16 to 5.89 per 100,000 in Mexico between 2006 and 2024, and from 0.17 to 0.41 in NamUs. Both registries list people still missing in July 2025 by the year they disappeared (in Mexico, the year of the report where that date is missing), so recent years can look higher because older cases have had more time to be resolved. The same regressions can in principle be re-run on any country with state-level case counts and population estimates.</p>
 </div>
 </div>
 </div>
