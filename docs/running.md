@@ -1,6 +1,6 @@
 # Running the code
 
-These steps were tested on Linux with Python 3.13 in December 2026, not on Windows or a Mac. The repository holds 6.1 GB of data in Git LFS, so they fetch each part when it is needed.
+These steps were tested on Linux with Python 3.13 in December 2026, not on Windows or a Mac. The repository holds 6 GB of data in Git LFS, so they fetch each part when it is needed.
 
 ## Get the text and figures
 
@@ -65,7 +65,7 @@ You can ignore the warnings these scripts print. `git restore plots` brings back
 ## What does not work yet
 
 - **The notebook.** Please read `mp.ipynb` and do not run it. Its paths are old, and with those corrected, cell 10 (counting from 0) would overwrite the two tables that the U.S. result needs.
-- **Rebuilding the tables.** The scripts in `scripts/us/data/cleaning/` have old paths too, and `population_cleaning.py` stops with an error at the map file for 2010. The finished tables are in `export/`.
+- **Rebuilding the tables.** The scripts in `scripts/us/data/cleaning/` have old paths too. `population_cleaning.py` stops with an error at the map file for 2010, and `namus_cleaning.py` needs the NamUs list, which [is not here](data.md#united-states). The finished tables are in `export/`.
 - **Six other scripts.** `regression_ts.py`, `cumulative_timeSeries.py`, `cbsaType_distribution.py`, `population_pyramids.py`, `inegi.py` and `poblacion_cleaning.py` also have old paths and stop with a `FileNotFoundError`.
 - **Most of the figures.** I made 59 of the 82 by changing dates or columns by hand, so no script draws them.
 - **The scraper.** `namus.py` saves only at the very end, into an `output/` folder that you must make first. NamUs also keeps changing, so a new download will not match the list of July 17, 2025.

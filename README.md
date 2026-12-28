@@ -32,7 +32,7 @@ Both lists have only people somebody reported, so they cannot say how many go mi
 
 ## How to run it
 
-With [Git LFS](https://git-lfs.com) installed, this downloads about 200 MB, 22 MB of it data, instead of all 6.1 GB:
+With [Git LFS](https://git-lfs.com) installed, this downloads about 200 MB, 22 MB of it data, instead of all 6 GB:
 
 ```bash
 git lfs install
@@ -52,7 +52,7 @@ This prints the slopes and redraws the figure. [Running the code](docs/running.m
 | Path | Contents |
 |---|---|
 | `scripts/` | The code |
-| `source/`, `export/` | The original data, and the tables made from it |
+| `source/`, `export/` | The original data, except the [U.S. list](docs/data.md#united-states), and the tables made from it |
 | `plots/` | 82 figures, [most not to be used](docs/results.md#the-other-figures) |
 | `mp.ipynb` | The notebook, [not to be run](docs/running.md#what-does-not-work-yet) |
 | `mp_figures.pdf` | February 2026 slides, whose U.S. fit was replaced |

@@ -1,8 +1,8 @@
 """
 NamUs cleaning pipeline.
 
-Reads the raw NamUs JSON dump (from scripts/us/data/scraper/namus.py) and
-produces two CSVs:
+Reads the raw NamUs JSON dump (from scripts/us/data/scraper/namus.py), which is
+not in the repository because it names people, and produces two CSVs:
 
     export/cleaned_missing_persons.csv
         One row per case, with ten columns.
