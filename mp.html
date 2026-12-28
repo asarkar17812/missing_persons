@@ -7802,8 +7802,9 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="Scaling-of-Missing-Persons-across-North-America,-Mexico,-and-South-America:">Scaling of Missing Persons across North America, Mexico, and South America:<a class="anchor-link" href="#Scaling-of-Missing-Persons-across-North-America,-Mexico,-and-South-America:">¶</a></h1><hr/>
+<h1 id="Scaling-of-Missing-Persons-in-the-United-States-and-Mexico:">Scaling of Missing Persons in the United States and Mexico:<a class="anchor-link" href="#Scaling-of-Missing-Persons-in-the-United-States-and-Mexico:">¶</a></h1><hr/>
 <h3 id="Ayush-Sarkar-%7C-Missing-Persons-w/-Dynamical-Systems-Lab-@-NYU">Ayush Sarkar | Missing Persons w/ Dynamical Systems Lab @ NYU<a class="anchor-link" href="#Ayush-Sarkar-%7C-Missing-Persons-w/-Dynamical-Systems-Lab-@-NYU">¶</a></h3><hr/>
+<p>Please read this notebook, and do not run it from top to bottom. The cell under "Crosswalk Cleaning and Merge" (cell 10, counting from 0) is older than its script and would overwrite two tables that the U.S. fit needs. The commands that repeat the results are in <a href="docs/running.md">docs/running.md</a>.</p>
 </div>
 </div>
 </div>
@@ -7815,56 +7816,59 @@ a.anchor-link {
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h1 id="Introduction:">Introduction:<a class="anchor-link" href="#Introduction:">¶</a></h1><ul>
-<li>This notebook investigates the <strong>scaling</strong> of missing persons cases against population at varying geographic levels, both within and across countries. The underlying question is whether the number of cases in a place grows in some predictable way with the size of that place — the way many other socio-economic quantities (crime, patents, GDP) have been shown to scale with city population in the urban scaling literature (Bettencourt et al., 2007).</li>
+<li>This notebook investigates the <strong>scaling</strong> of missing persons cases against population at varying geographic levels, both within and across countries. The underlying question is whether the number of cases in a place grows in some predictable way with the size of that place, the way many other socio-economic quantities (crime, patents, GDP) have been shown to scale with city population in the urban scaling literature (Bettencourt et al., 2007).</li>
 <li>Concretely, for each geographic unit (county, MSA, CSA, state) we fit a log–log regression: $\log_{10}(\text{cases}) = \gamma + \beta \cdot \log_{10}(\text{population})$. The exponent $\beta$ tells us how the case count grows with population:<ul>
-<li>$\beta &lt; 1$ : <strong>sublinear</strong> — bigger places have proportionally <em>fewer</em> missing persons cases per capita.</li>
-<li>$\beta \approx 1$ : <strong>linear</strong> — cases scale roughly per-capita; the rate is approximately constant across place sizes.</li>
-<li>$\beta &gt; 1$ : <strong>superlinear</strong> — bigger places have proportionally <em>more</em> cases per capita.</li>
+<li>$\beta &lt; 1$ : <strong>sublinear</strong>. Bigger places have proportionally <em>fewer</em> missing persons cases per capita.</li>
+<li>$\beta \approx 1$ : <strong>linear</strong>. Cases scale roughly per-capita; the rate is approximately constant across place sizes.</li>
+<li>$\beta &gt; 1$ : <strong>superlinear</strong>. Bigger places have proportionally <em>more</em> cases per capita.</li>
 </ul>
 </li>
 <li>That regression can't use a place with no cases, because $\log_{10}(0)$ is undefined. For the U.S. it drops 1,000 of 3,158 counties over 1969–2024, which makes $\beta$ too low. So for the U.S. we also fit the case counts themselves with two standard count models that keep every place. $\beta$ means the same thing in both kinds of fit, and the U.S. conclusions rest on the count models.</li>
-<li>This project originally grew out of an interest in Mexico, which is in the middle of one of the world's largest missing persons crises. We initially considered comparing across several Latin American countries — Mexico, Colombia, Brazil, and Argentina — but Mexico ended up being the only country whose administrative structure and case-level data were complete enough to plug into the same scaling framework as the U.S. (Colombia looked promising on paper but the SIEDCO releases aren't granular enough to aggregate the way NamUs entries can be.)</li>
+<li>This project originally grew out of an interest in Mexico, which is in the middle of one of the world's largest missing persons crises. We initially considered several Latin American countries (Mexico, Colombia, Brazil, and Argentina). Mexico had the most complete and similar administrative division structure to the United States, although Colombia did seem promising. This notebook covers the United States and Mexico.</li>
 </ul>
 <h1 id="Methodology:">Methodology:<a class="anchor-link" href="#Methodology:">¶</a></h1><ul>
 <li><p>For the <strong>United States</strong> we combine three datasets to build a (case, population) pair for each GEOID and year:</p>
 <ol>
 <li><strong>NamUs Missing Persons Dataset</strong> (National Missing and Unidentified Persons System), scraped as of 07/17/2025</li>
-<li><strong>SEER Age-Adjusted County Population Estimates</strong> (1969–2022) supplemented with the Census Bureau's 2024 county-level estimates for 2023–2024</li>
-<li><strong>QCEW County–MSA–CSA Crosswalk</strong> from BLS, which contains four vintages (pre-Dec. 2003, Dec. 2003 – Feb. 2013, Feb. 2013 – Jul. 2023, Jul. 2023 – Present); we apply the crosswalk vintage appropriate to each year so that historical CBSA/CSA boundaries are respected.</li>
+<li><strong>SEER County Population Estimates</strong> (1969–2022) supplemented with the Census Bureau's 2024 county-level estimates for 2023–2024</li>
+<li><strong>QCEW County–MSA–CSA Crosswalk</strong> from BLS, which contains three versions (Dec. 2003, Feb. 2013 and Jul. 2023). We switch to the second and the third about ten years earlier than BLS does.</li>
 </ol>
 </li>
 <li><p>For <strong>Mexico</strong> we combine:</p>
 <ol>
-<li><strong>Scraped INEGI Database</strong> (figshare; Version 4, 07-02-2025) — case-level, with state and (when available) municipality</li>
-<li><strong>INEGI Población</strong> public download — state-level population projections for 2020–2070</li>
-<li><strong>OpenStreetMap Mexican States Shapefile</strong> — used as the spatial layer for choropleths and state-name normalization.</li>
+<li><strong>RNPDNO</strong>, the national registry of missing people run by Mexico's National Search Commission (CNB), in the copy that Montserrat Mora collected on 07/01/2025 (figshare; Version 4). It has one row per person, with state and (when available) municipality</li>
+<li><strong>INEGI's 2020 census</strong>, for the state populations in the scaling fit</li>
+<li><strong>CONAPO's population estimates and projections</strong>, for the yearly rates per 100k</li>
+<li><strong>OpenStreetMap Mexican States Shapefile</strong>, used as the spatial layer for choropleths and state-name normalization.</li>
 </ol>
 </li>
-<li><p>On data availability: there is no consolidated international missing persons registry, and the sensitive nature of the data means most national datasets are either inaccessible or fragmentary. The U.S. <em>does</em> have a federal database (NCIC), but it's not open to the public. <strong>NamUs</strong> is the closest publicly-queryable substitute — it's voluntary, so it underrepresents cases, but the records it does carry are case-by-case rather than pre-aggregated.</p>
+<li><p>Some names in the code and figure titles call the registry INEGI's by mistake. INEGI only supplied the census.</p>
+</li>
+<li><p>On data availability: from investigation, it seems as if there are few public missing persons databases available due to the sensitive nature of these cases and the family members involved. The U.S. <em>does</em> have a federal database (NCIC), but it's not open to the public. <strong>NamUs</strong> can be searched by anyone and has one record per person, but it does not hold every case.</p>
 <ul>
-<li>The NamUs database contained about 25,630 entries as of 07/17/2025, with disappearance dates spanning 1902–2025.</li>
+<li>The NamUs list of 07/17/2025 has 25,630 entries, all still listed as missing, with disappearance dates spanning 1902–2025.</li>
 <li>After dropping U.S. territories (PR, VI, GU, MP) and rows with unresolvable counties, we retained <strong>25,532 cases</strong> for analysis.</li>
 </ul>
 </li>
-<li><p>Mexico's INEGI database is much larger (129,830 entries) but suffers from both <strong>censorship</strong> (records redacted by the government, typically tagged as "CONFIDENTIAL") and ordinary <strong>missingness</strong> ("UNKNOWN"). The combined rates per column are:</p>
+<li><p>Mexico's registry has 129,830 entries. In 47,745 of them (36.8%) the birth date, sex, both dates, status and municipality are marked "CONFIDENTIAL", and other records have "UNKNOWN" fields. The combined rates per column are:</p>
 <ul>
 <li>VICTIM_ID: 0.00%</li>
 <li>ORIGIN_AGENCY: 0.00%</li>
-<li>DATE_OF_BIRTH: <strong>59.31%</strong> missing/censored</li>
+<li>DATE_OF_BIRTH: <strong>59.31%</strong> confidential or unknown</li>
 <li>SEX: <strong>37.05%</strong></li>
 <li>DATE_OF_INCIDENCE: <strong>43.13%</strong></li>
 <li>DATE_OF_REPORT: <strong>41.52%</strong></li>
-<li>VICTIM_STATUS: <strong>96.13%</strong> (essentially unusable)</li>
+<li>VICTIM_STATUS: <strong>36.78%</strong> (the code prints 96.13%, because it also counts the people whose status is "MISSING")</li>
 <li>STATE_ID: 0.00%</li>
 <li>STATE: 2.26%</li>
 <li>MUNICIPALITY_ID: 0.00%</li>
 <li>MUNICIPALITY: <strong>40.92%</strong></li>
-<li>The two columns that hurt us the most are <code>DATE_OF_INCIDENCE</code> and <code>MUNICIPALITY</code> — losing ~43% of the dates makes a year-resolved time series unreliable, and losing ~41% of the municipalities means we can't safely aggregate below the state level. That's why for Mexico we restrict ourselves to <strong>cumulative state-level</strong> scaling rather than yearly municipal-level scaling. The state and STATE_ID columns are essentially complete, so the cumulative state-population regression is still defensible.</li>
+<li>The gaps in <code>DATE_OF_INCIDENCE</code> and <code>MUNICIPALITY</code> matter most here. Without ~43% of the dates a year-resolved time series is unreliable, and without ~41% of the municipalities we can't safely aggregate below the state level. That's why for Mexico we restrict ourselves to <strong>cumulative state-level</strong> scaling rather than yearly municipal-level scaling. The state is known for all but 2.26% of the records, so the cumulative state-population regression can use nearly all of them.</li>
 </ul>
 </li>
 </ul>
 <h1 id="A-note-on-tokenization:">A note on tokenization:<a class="anchor-link" href="#A-note-on-tokenization:">¶</a></h1><ul>
-<li>Throughout the cleaning pipeline we replace blank/empty/censored fields with three explicit tokens — <code>MISSING</code> (the field was <code>None</code>), <code>CENSORED</code> (the field was empty / <code>N/A</code>-like / deliberately blanked out), and <code>UNKNOWN</code> (the source explicitly labeled the field as unknown). Keeping these distinct lets us tell apart "this record never had the field" from "this record's field was deliberately redacted," which matters when reasoning about <em>why</em> a column is sparse.</li>
+<li>In the NamUs cleaning we replace blank fields with three explicit tokens: <code>MISSING</code> (the field was <code>None</code>), <code>CENSORED</code> (the field was empty or <code>N/A</code>-like), and <code>UNKNOWN</code> (the source explicitly labeled the field as unknown). <code>CENSORED</code> is only a name here, since an empty field does not show that anybody hid it.</li>
 </ul>
 </div>
 </div>
@@ -7877,7 +7881,7 @@ a.anchor-link {
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h1 id="Code:">Code:<a class="anchor-link" href="#Code:">¶</a></h1><p>The notebook is split into two phases: <strong>Data Cleaning</strong> (build the cleaned case/population frames the visualizations consume) and <strong>Data Visualization</strong> (regressions, choropleths, demographics).</p>
-<p>The cleaning phase produces five canonical CSVs that everything downstream reads from:</p>
+<p>The U.S. cleaning produces five CSVs, and the U.S. figures read the last two:</p>
 <table>
 <thead>
 <tr>
@@ -7899,12 +7903,12 @@ a.anchor-link {
 </tr>
 <tr>
 <td><code>population.csv</code></td>
-<td>County-year population panel built from SEER (1969–2022) + Census 2024 vintage + shapefile fallbacks for retired FIPS</td>
+<td>County-year population panel built from SEER (1969–2022) + Census 2024 vintage (2023–2024)</td>
 <td><code>scripts/us/data/cleaning/population_cleaning.py</code></td>
 </tr>
 <tr>
 <td><code>mp_term.csv</code></td>
-<td>The merged NamUs + population + crosswalk frame — one row per case, joined to its County / MSA / CSA / State population for that year</td>
+<td>The merged NamUs + population + crosswalk frame, with one row for each case that matches a population (N = 24,696), joined to its County / MSA / CSA / State population for that year</td>
 <td><code>scripts/us/data/cleaning/crosswalk_cleaning.py</code></td>
 </tr>
 <tr>
@@ -7914,7 +7918,7 @@ a.anchor-link {
 </tr>
 </tbody>
 </table>
-<p>Run the cells in order the first time through; once <code>mp_term.csv</code> and <code>pop_term.csv</code> exist, the visualization cells can be re-run independently.</p>
+<p>All five are already in <code>export/</code>, so the cleaning cells do not need to be run.</p>
 </div>
 </div>
 </div>
@@ -7925,7 +7929,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Data-Cleaning:">Data Cleaning:<a class="anchor-link" href="#Data-Cleaning:">¶</a></h2><p>We clean two case-level sources (NamUs for the U.S., INEGI for Mexico) and two population panels (SEER + Census for U.S. counties, INEGI's <em>Población</em> projections for Mexican states), then merge each country's case frame to its population frame at every geographic level we want to regress on. The U.S. side also needs a <em>crosswalk</em> step because counties aggregate into CBSAs (Core-Based Statistical Areas) and CSAs (Combined Statistical Areas), and those boundaries have been redrawn three times since 2003 — we apply the crosswalk vintage appropriate to each year's row so we don't anachronistically file, say, a 2001 case into a 2023 MSA definition.</p>
+<h2 id="Data-Cleaning:">Data Cleaning:<a class="anchor-link" href="#Data-Cleaning:">¶</a></h2><p>We clean the NamUs cases and a population panel for U.S. counties (SEER + Census), then merge the two at every geographic level we want to regress on. The U.S. side also needs a <em>crosswalk</em> step because counties aggregate into CBSAs (Core-Based Statistical Areas) and CSAs (Combined Statistical Areas), and those boundaries change over time. For Mexico, this part only measures how much of the registry is missing, and the state populations are cleaned in <code>scripts/mexico/poblacion_cleaning.py</code>.</p>
 </div>
 </div>
 </div>
@@ -7936,7 +7940,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="United-States-NamUs-Cases:">United States NamUs Cases:<a class="anchor-link" href="#United-States-NamUs-Cases:">¶</a></h3><p>We need (case, population) pairs at the county level <em>for the right year</em>, which means the cleaning has to do three things at once: build a consistent county-year population panel, clean and de-territorialize the NamUs JSON, and stitch the two together through the right historical crosswalk. The three subsections below do exactly this — first the population side (SEER + 2024 Census), then NamUs, then the crosswalk merge.</p>
+<h3 id="United-States-NamUs-Cases:">United States NamUs Cases:<a class="anchor-link" href="#United-States-NamUs-Cases:">¶</a></h3><p>We need (case, population) pairs at the county level <em>for the right year</em>, which means the cleaning has to do three things at once: build a county-year population panel, clean and de-territorialize the NamUs JSON, and stitch the two together through a crosswalk. The three subsections below do exactly this, first the population side (SEER + 2024 Census), then NamUs, then the crosswalk merge.</p>
 </div>
 </div>
 </div>
@@ -7947,13 +7951,12 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h4 id="SEER-Population-Estimate-Cleaning:">SEER Population Estimate Cleaning:<a class="anchor-link" href="#SEER-Population-Estimate-Cleaning:">¶</a></h4><p>The SEER population file is a fixed-width text dump indexed by year and FIPS code — that's what STEP 0 below parses out into a tidy <code>(Year, FIPS, Population)</code> table. We use SEER rather than the raw Census because SEER provides a <em>consistent</em> county-year panel from 1969 onward; the Census Bureau releases annual estimates but with shifting schemas, FIPS reassignments, and the occasional county split/merge.</p>
-<p>A few details worth flagging:</p>
+<h4 id="SEER-Population-Estimate-Cleaning:">SEER Population Estimate Cleaning:<a class="anchor-link" href="#SEER-Population-Estimate-Cleaning:">¶</a></h4><p>The SEER population file is a fixed-width text dump indexed by year and FIPS code, which STEP 0 below parses out into a tidy <code>(Year, FIPS, Population)</code> table. We use SEER rather than the raw Census because SEER has one file of yearly county populations from 1969 onward, while the Census Bureau releases annual estimates with shifting schemas, FIPS reassignments, and the occasional county split/merge.</p>
 <ul>
-<li><strong>Why we filter <code>^\d{2}9\d{2}$</code></strong> — those are SEER's state-pooled "registry" pseudo-FIPS (e.g. 06900 = California aggregate), not real counties. They duplicate population if left in.</li>
-<li><strong>Why we apply the Miami-Dade correction in <code>df_cencount</code> only</strong> — SEER uses FIPS <code>12025</code> (the pre-1997 code for what's now Miami-Dade, <code>12086</code>). The NBER <code>cencounts</code> file uses the new code. We re-map <code>cencounts</code> instead of SEER so the population panel keeps its historical FIPS continuity, and the name lookup still resolves correctly.</li>
-<li><strong>Shapefile fallback</strong> — some FIPS in SEER are legacy codes that no longer appear in the modern Census table (<code>cencounts</code>). For those we walk backward through NHGIS historical county shapefiles (2024 → 1900) and grab the county name from whichever vintage first matches. That way an unresolved FIPS gets the <em>historically correct</em> name rather than being dropped.</li>
-<li>The final manual corrections at the bottom (Miami-Dade, Lasalle, De Baca, St. John the Baptist, Doña Ana) reconcile name-spelling differences between the SEER vintage and the BLS crosswalk so the join in the next step doesn't drop those counties.</li>
+<li><strong>What the filter <code>^\d{2}9\d{2}$</code> removes</strong>: in early years SEER gives some counties only as a group, such as all of Alaska before 1990, Hawaii before 2000 and New York City before 1980. The filter drops those groups, and the people in them are in no other row, so those counties have no population in those years. This has not been corrected.</li>
+<li><strong>Why we apply the Miami-Dade correction in <code>df_cencount</code> only</strong>: the NBER <code>cencounts</code> file uses FIPS <code>12025</code> (the pre-1997 code for what's now Miami-Dade, <code>12086</code>), and SEER uses the new code. We re-map <code>cencounts</code> so that the name lookup resolves correctly.</li>
+<li><strong>Shapefile fallback</strong>: some FIPS are not in <code>cencounts</code>, which ends in 1990. For those the code looks through county shapefiles from 2024 back to 1900. Every name came from the Census Bureau's 2024 file, and the cell stops with an error at the 2010 one. Two old Alaska codes got no name, so their rows are lost in the next step.</li>
+<li>The final manual corrections at the bottom (Miami-Dade, Lasalle, De Baca, St. John the Baptist, Doña Ana) reconcile name-spelling differences between the population panel and NamUs so the join in the next step doesn't drop those counties. Some other spellings still find no match.</li>
 </ul>
 </div>
 </div>
@@ -7970,16 +7973,17 @@ a.anchor-link {
 <span class="sd">U.S. county-year population panel construction.</span>
 
 <span class="sd">Builds export/population.csv -- a tidy (FIPS, Year, Population, name, State,</span>
-<span class="sd">source) panel covering every U.S. county from 1969 through 2024 -- by</span>
+<span class="sd">source) panel covering U.S. counties from 1969 through 2024 -- by</span>
 <span class="sd">stitching together:</span>
 
-<span class="sd">    1. SEER age-adjusted county population estimates (1969-2022).</span>
+<span class="sd">    1. SEER county population estimates (1969-2022).</span>
 <span class="sd">    2. Census Bureau county estimates for 2023 and 2024.</span>
-<span class="sd">    3. NHGIS historical county shapefiles (2024 -&gt; 1900) as a fallback</span>
-<span class="sd">       for any FIPS codes the modern Census table can't resolve.</span>
+<span class="sd">    3. County shapefiles (2024 -&gt; 1900) as a fallback for any FIPS codes</span>
+<span class="sd">       that cencounts lacks. Only the 2024 file supplied any names, and the</span>
+<span class="sd">       2010 file stops this cell with an error.</span>
 
 <span class="sd">The output also carries a `source` column noting where each row's county</span>
-<span class="sd">name came from ("table" for cencounts or "shapefile_YYYY" for the NHGIS</span>
+<span class="sd">name came from ("table" for cencounts or "shapefile_YYYY" for the</span>
 <span class="sd">fallback) so downstream consumers can audit the provenance.</span>
 <span class="sd">"""</span>
 
@@ -8237,14 +8241,14 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h4 id="NamUs-Scraping-and-Cleaning:">NamUs Scraping and Cleaning:<a class="anchor-link" href="#NamUs-Scraping-and-Cleaning:">¶</a></h4><p>The raw NamUs export is a JSON dump produced by the <strong>NightOwlRecon</strong> scraper (see <code>scripts/us/data/scraper/namus.py</code>) — it iterates the public NamUs API by state, paginates the case-search endpoint, then fetches each case's full record, with exponential backoff on failure. We freeze the 07/17/2025 pull as our snapshot.</p>
+<h4 id="NamUs-Scraping-and-Cleaning:">NamUs Scraping and Cleaning:<a class="anchor-link" href="#NamUs-Scraping-and-Cleaning:">¶</a></h4><p>The raw NamUs export is a JSON dump produced by the <strong>NightOwlRecon</strong> scraper (see <code>scripts/us/data/scraper/namus.py</code>). It iterates the public NamUs API by state, paginates the case-search endpoint, then fetches each case's full record, with exponential backoff on failure. We freeze the 07/17/2025 pull as our snapshot.</p>
 <p>The cleaning step below does five things, each motivated by a downstream join:</p>
 <ol>
-<li><strong>Tokenize</strong> every field through the <code>tokenize</code> helper so blank/missing/redacted values all become explicit <code>MISSING</code> / <code>CENSORED</code> / <code>UNKNOWN</code> strings. This is what lets us reason later about <em>why</em> a column is sparse.</li>
-<li><strong>Flatten</strong> the nested JSON (subject / description / sighting / address / agency) into a tidy row per case with the eight columns we actually use.</li>
-<li><strong>Cap years at [1969, 2024]</strong> — there are NamUs entries from 1902 onward but our population panel only starts at 1969 (SEER's coverage), so we clip the pre-1969 entries to 1969 rather than drop them. Cases from 2025 are filed under 2024 in the same way. The cumulative fits for 1969–2024 use only the 23,674 cases dated in those years.</li>
-<li><strong>Handle Connecticut after 2022</strong> — in 2022 Connecticut replaced its eight historical counties with nine "Planning Regions" for federal reporting. NamUs records from 2023 onward still write the <em>city</em>, but the <em>county</em> field is often blank or stale. We map a manual city → planning-region lookup for the affected post-2022 CT rows so they merge cleanly against the 2023 crosswalk.</li>
-<li><strong>Drop territories and unresolvable counties</strong> — Puerto Rico, the USVI, Guam, and the Northern Marianas aren't in our SEER panel; rows whose <code>County</code> field tokenized to <code>MISSING</code> / <code>UNKNOWN</code> / <code>CENSORED</code> can't be joined to a FIPS, so we drop them. Final clean count: <strong>25,532</strong> cases.</li>
+<li><strong>Tokenize</strong> every field through the <code>tokenize</code> helper so blank and unknown values all become explicit <code>MISSING</code> / <code>CENSORED</code> / <code>UNKNOWN</code> strings.</li>
+<li><strong>Flatten</strong> the nested JSON (subject / description / sighting / address / agency) into a tidy row per case with ten columns.</li>
+<li><strong>Cap years at [1969, 2024]</strong>: there are NamUs entries from 1902 onward but our population panel only starts at 1969 (SEER's coverage), so we clip the pre-1969 entries to 1969 rather than drop them. Cases from 2025 are filed under 2024 in the same way. The cumulative fits for 1969–2024 use only the 23,674 cases dated in those years.</li>
+<li><strong>Handle Connecticut after 2022</strong>: from 2023 on, our population panel has nine "Planning Regions" in place of Connecticut's eight counties, while NamUs still names the old county. We map a manual city → planning-region lookup for the 17 cities in those rows.</li>
+<li><strong>Drop territories and unresolvable counties</strong>: Puerto Rico, the USVI, Guam, and the Northern Marianas aren't in our SEER panel; rows whose <code>County</code> field tokenized to <code>MISSING</code> / <code>UNKNOWN</code> / <code>CENSORED</code> can't be joined to a FIPS, so we drop them. Final clean count: <strong>25,532</strong> cases.</li>
 </ol>
 </div>
 </div>
@@ -8266,10 +8270,9 @@ a.anchor-link {
 <span class="sd">    export/cleaned_missing_persons.csv  -- one row per case, tokenized</span>
 <span class="sd">    export/namus_cases.csv              -- post-filtering (N = 25,532)</span>
 
-<span class="sd">The `tokenize` helper at the top converts blank/missing/redacted fields</span>
-<span class="sd">into one of three explicit tokens (MISSING / CENSORED / UNKNOWN) so that</span>
-<span class="sd">downstream code can tell apart "the field was never populated" from "the</span>
-<span class="sd">field was deliberately blanked" from "the source labeled it unknown."</span>
+<span class="sd">The `tokenize` helper at the top converts None to MISSING, empty or</span>
+<span class="sd">N/A-like text to CENSORED, and "unknown" to UNKNOWN. An empty field does</span>
+<span class="sd">not show that anybody hid it.</span>
 
 <span class="sd">The filtering steps below clamp years to [1969, 2024], drop territories</span>
 <span class="sd">(PR/VI/GU/MP), remap Connecticut's 2022 county -&gt; planning-region</span>
@@ -8285,7 +8288,7 @@ a.anchor-link {
 <span class="c1"># Helper: tokenize missing values</span>
 <span class="c1"># ===============================</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">tokenize</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Convert empty/missing/unknown/redacted values into consistent tokens."""</span>
+<span class="w">    </span><span class="sd">"""Convert empty/missing/unknown values into consistent tokens."""</span>
     <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"MISSING"</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
@@ -8378,31 +8381,18 @@ a.anchor-link {
 <span class="c1"># ===============================</span>
 <span class="c1"># Connecticut post-2022 handling</span>
 <span class="c1">#</span>
-<span class="c1"># Background: Connecticut spent more than three centuries divided into</span>
-<span class="c1"># eight counties (Fairfield, Hartford, Litchfield, Middlesex, New Haven,</span>
-<span class="c1"># New London, Tolland, Windham). In 2019 the state petitioned the Census</span>
-<span class="c1"># Bureau to retire those counties as a statistical unit; OMB approved</span>
-<span class="c1"># the change in June 2022, and as of vintage 2023 every federal release</span>
-<span class="c1"># (Census, BLS, BEA, SEER going forward) replaces the eight counties</span>
-<span class="c1"># with nine "Planning Regions". The counties still exist as legal</span>
-<span class="c1"># entities -- towns are still incorporated under them -- but they no</span>
-<span class="c1"># longer carry any federal statistical weight.</span>
+<span class="c1"># Background: the Census Bureau's 2023 and 2024 estimates, which our</span>
+<span class="c1"># population panel uses, have nine "Planning Regions" in place of</span>
+<span class="c1"># Connecticut's eight counties.</span>
 <span class="c1">#</span>
-<span class="c1"># The problem for NamUs: case records from 2023 onward still write the</span>
-<span class="c1"># city ("HARTFORD", "BRIDGEPORT", etc.) but the county field is often</span>
-<span class="c1"># left blank, or worse, still names the legacy county that no longer</span>
-<span class="c1"># exists in the population panel. If we leave those rows alone they</span>
-<span class="c1"># either drop out at the merge (no FIPS match) or get assigned to a</span>
-<span class="c1"># county that doesn't appear in the 2023 crosswalk vintage.</span>
+<span class="c1"># The problem for NamUs: case records from 2023 onward still name the</span>
+<span class="c1"># old county, which no longer exists in the population panel. If we</span>
+<span class="c1"># leave those rows alone they drop out at the merge.</span>
 <span class="c1">#</span>
 <span class="c1"># The fix: a manual city -&gt; planning-region lookup. The dictionary</span>
 <span class="c1"># below enumerates every Connecticut city that appears in the</span>
-<span class="c1"># 07/17/2025 NamUs snapshot with a disappearance year &gt; 2022, mapped</span>
-<span class="c1"># to the planning region the city now belongs to under the Jul. 2023</span>
-<span class="c1"># BLS crosswalk. The mapping is hand-built rather than algorithmic</span>
-<span class="c1"># because the underlying town -&gt; planning-region table has edge cases</span>
-<span class="c1"># and because the list is small enough (~17 affected cities) that an</span>
-<span class="c1"># explicit table is easier to audit than a fuzzy match.</span>
+<span class="c1"># 07/17/2025 NamUs snapshot with a disappearance year &gt; 2022 (17</span>
+<span class="c1"># cities), each mapped to a planning region by hand.</span>
 <span class="c1"># ===============================</span>
 <span class="n">connecticut_cities_to_county</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s1">'EAST HARTFORD'</span><span class="p">:</span> <span class="s1">'CAPITOL PLANNING REGION'</span><span class="p">,</span>
@@ -8484,12 +8474,12 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h4 id="Crosswalk-Cleaning-and-Merge:">Crosswalk Cleaning and Merge:<a class="anchor-link" href="#Crosswalk-Cleaning-and-Merge:">¶</a></h4><p>This is the step that actually joins NamUs cases to their counties' populations, <strong>and</strong> rolls those counties up into the higher-order CBSA / CSA aggregates that we regress on later. Two things to understand before reading the code:</p>
+<h4 id="Crosswalk-Cleaning-and-Merge:">Crosswalk Cleaning and Merge:<a class="anchor-link" href="#Crosswalk-Cleaning-and-Merge:">¶</a></h4><p>This is the step that actually joins NamUs cases to their counties' populations, <strong>and</strong> rolls those counties up into the higher-order CBSA / CSA aggregates that we regress on later.</p>
 <ul>
-<li><strong>CBSA vs MSA vs MicroSA vs CSA.</strong> A <em>CBSA</em> (Core-Based Statistical Area) is the BLS umbrella for any urban core + commuter shed. An <em>MSA</em> (Metropolitan Statistical Area) is a CBSA with a core ≥ 50,000 people; a <em>MicroSA</em> (Micropolitan) is a CBSA whose core is 10,000–49,999. A <em>CSA</em> (Combined Statistical Area) is a tighter chain of two or more adjacent CBSAs with substantial commuting between them. Most U.S. counties belong to either no CBSA, exactly one CBSA, and at most one CSA.</li>
-<li><strong>Why three crosswalks.</strong> BLS issues a new County-MSA-CSA delineation every ~10 years; counties switch CBSAs, CBSAs merge, MicroSAs upgrade to MSAs. To keep the merge faithful to the year a case actually happened, we split the population panel into three slabs (≤ 2003, 2004–2012, 2013+) and merge each slab against the crosswalk vintage that was in force during that slab.</li>
+<li><strong>CBSA vs MSA vs MicroSA vs CSA.</strong> A <em>CBSA</em> (Core-Based Statistical Area) is the federal umbrella term for any urban core + commuter shed. An <em>MSA</em> (Metropolitan Statistical Area) is a CBSA with a core ≥ 50,000 people; a <em>MicroSA</em> (Micropolitan) is a CBSA whose core is 10,000–49,999. A <em>CSA</em> (Combined Statistical Area) is a looser group of two or more adjacent CBSAs, with weaker commuting ties than inside one CBSA. A county belongs to at most one CBSA and at most one CSA.</li>
+<li><strong>Why three crosswalks.</strong> Counties switch CBSAs, CBSAs merge, MicroSAs upgrade to MSAs, so the BLS workbook has three versions (Dec. 2003, Feb. 2013, Jul. 2023). We split the population panel into three slabs (≤ 2003, 2004–2012, 2013+) and merge each slab against one version. BLS assigns them to 1990–2012, 2013–2023 and 2024 on, so for 2004–2023 our areas come from a later version than BLS uses. One effect is that no Connecticut county has a metro area from 2013 to 2022.</li>
 </ul>
-<p>The two merge helpers (<code>merge_pop_with_crosswalk</code>, <code>merge_cases_with_crosswalk</code>) handle the common case (good FIPS, direct join) plus a fallback path for cases whose <code>County</code> field is <code>MISSING</code>/<code>UNKNOWN</code>/<code>CENSORED</code> but whose <em>city</em> is present — for those, we try to recover an MSA from the city → MSA-title match, and if the recovered MSA contains exactly one county we backfill that county too. After the merge each NamUs row carries <code>County_pop</code>, <code>MSA_pop</code>, <code>CSA_pop</code>, and <code>State_pop</code> for the year of the disappearance, which is what every downstream regression scatter consumes.</p>
+<p><code>merge_pop_with_crosswalk</code> adds the metro areas to the population panel by FIPS, and each case is then joined to that panel by year, state and county name. A case with no match is dropped. <code>merge_cases_with_crosswalk</code>, which would recover a county from the city, is never called, because cases without a county were dropped in the step before. After the merge each NamUs row carries <code>County_pop</code>, <code>MSA_pop</code> and <code>CSA_pop</code> for the year of the disappearance. The tables in <code>export/</code> also have <code>State_pop</code>, which comes from the newer <code>crosswalk_cleaning.py</code>.</p>
 </div>
 </div>
 </div>
@@ -8504,20 +8494,21 @@ a.anchor-link {
 <div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
 <span class="sd">Crosswalk-driven merge of NamUs cases with the county-year population panel.</span>
 
-<span class="sd">Loads the BLS QCEW County-MSA-CSA crosswalk in three historical vintages</span>
-<span class="sd">(Dec. 2003, Feb. 2013, Jul. 2023), applies the vintage appropriate to each</span>
-<span class="sd">year so historical CBSA boundaries are respected, and emits two CSVs:</span>
+<span class="sd">An older version of scripts/us/data/cleaning/crosswalk_cleaning.py. Do not</span>
+<span class="sd">run it over the tables in export/: it leaves out their State_pop column.</span>
+
+<span class="sd">Loads the BLS QCEW County-MSA-CSA crosswalk in three versions, applies</span>
+<span class="sd">Dec. 2003 to the years up to 2003, Feb. 2013 to 2004-2012 and Jul. 2023 to</span>
+<span class="sd">2013 on (earlier than BLS assigns the last two), and emits two CSVs:</span>
 
 <span class="sd">    export/mp_term.csv   -- one row per NamUs case, joined to its</span>
-<span class="sd">                            County / MSA / CSA / State populations for the</span>
-<span class="sd">                            year of disappearance.</span>
-<span class="sd">    export/pop_term.csv  -- the population panel with MSA / CSA / State</span>
-<span class="sd">                            aggregates attached.</span>
+<span class="sd">                            County / MSA / CSA populations for the year of</span>
+<span class="sd">                            disappearance.</span>
+<span class="sd">    export/pop_term.csv  -- the population panel with MSA / CSA aggregates</span>
+<span class="sd">                            attached.</span>
 
-<span class="sd">The two merge helpers (`merge_pop_with_crosswalk`, `merge_cases_with_crosswalk`)</span>
-<span class="sd">handle the common case (good FIPS -&gt; direct join) plus a fallback for</span>
-<span class="sd">rows with a missing County but a usable City (city -&gt; MSA-title match,</span>
-<span class="sd">backfilling County and FIPS if the MSA contains exactly one county).</span>
+<span class="sd">`merge_pop_with_crosswalk` joins by FIPS. `merge_cases_with_crosswalk`, a</span>
+<span class="sd">fallback for rows with a City but no County, is never called.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
@@ -8763,12 +8754,12 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="Mexico-INEGI-Cases:">Mexico INEGI Cases:<a class="anchor-link" href="#Mexico-INEGI-Cases:">¶</a></h3><p>The INEGI dump from figshare comes in roughly the schema NamUs does — one row per victim — but with much heavier missingness and a <em>separate</em> censorship overlay (rows the Mexican government has redacted on grounds of investigation sensitivity, all tagged as <code>CONFIDENTIAL</code>). The cell below prints the per-column missingness so we can see exactly which columns are usable and which are not, and then runs two diagnostic plots:</p>
+<h3 id="Mexico-RNPDNO-Cases:">Mexico RNPDNO Cases:<a class="anchor-link" href="#Mexico-RNPDNO-Cases:">¶</a></h3><p>The registry file from figshare comes in roughly the schema NamUs does, with one row per person, but much more of it is missing. It does not say who marked a record as <code>CONFIDENTIAL</code>, or why. The cell below prints the per-column missingness so we can see exactly which columns are usable and which are not, and then runs two diagnostic plots:</p>
 <ol>
-<li><strong>Missing-value correlation heatmap</strong> (via <code>missingno</code>) — this tells us whether missingness is column-independent (which would suggest random redaction) or correlated across columns (which would suggest <em>systematic</em> censorship, e.g. all five sensitive fields blanked together for a given record). The pattern here is closer to the latter: <code>DATE_OF_BIRTH</code>, <code>DATE_OF_INCIDENCE</code>, <code>DATE_OF_REPORT</code>, and <code>MUNICIPALITY</code> go missing together more often than chance would predict.</li>
-<li><strong>Choropleth of valid-entry counts by state</strong> — a sanity check that the missingness is roughly spatially uniform, and not concentrated in (say) a single border state. It is roughly uniform, with the heavy-population states (Estado de México, Jalisco, Veracruz) carrying proportionally more valid entries simply because they carry more entries overall.</li>
+<li><strong>Missing-value correlation heatmap</strong> (via <code>missingno</code>): this blanks only the <code>UNKNOWN</code> fields and shows how often they go together. The strongest link is between state and municipality (0.58). <code>CONFIDENTIAL</code> counts as filled in, so the heatmap says nothing about the hidden records.</li>
+<li><strong>Choropleth of valid-entry counts by state</strong>: this adds up the filled cells in five columns, so one person can count up to five times. Four states come out as zero here, because their names do not match the shapefile. The map does not show how the missing data is spread over the states, which is very uneven: between 9% and 69% of a state's records are confidential.</li>
 </ol>
-<p>These diagnostics are why downstream we restrict the Mexico analyses to <strong>cumulative state-level</strong> scaling and demographics, rather than year-resolved or municipality-resolved analyses.</p>
+<p>The missing dates and municipalities are why the scaling fit for Mexico is <strong>cumulative and state-level</strong>, with nothing fitted by year or by municipality.</p>
 </div>
 </div>
 </div>
@@ -8781,23 +8772,23 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
-<span class="sd">Mexico INEGI diagnostic and choropleth.</span>
+<span class="sd">Diagnostic and choropleth for Mexico's registry (RNPDNO).</span>
 
-<span class="sd">Loads the raw INEGI cases dump, prints per-column missingness counts so we</span>
+<span class="sd">Loads the raw registry file, prints per-column missingness counts so we</span>
 <span class="sd">can see exactly which columns are usable, renders the missingness</span>
-<span class="sd">correlation heatmap (via `missingno`) that diagnoses systematic vs</span>
-<span class="sd">column-independent dropout, and produces a choropleth of valid-entry</span>
-<span class="sd">counts by Mexican state as a sanity check that the missingness budget is</span>
-<span class="sd">roughly spatially uniform.</span>
+<span class="sd">correlation heatmap (via `missingno`) for the UNKNOWN fields only, and</span>
+<span class="sd">produces a choropleth of filled cells by Mexican state. CONFIDENTIAL counts</span>
+<span class="sd">as filled in both figures, and the map does not show missing data.</span>
 
 <span class="sd">The functions defined here:</span>
 <span class="sd">    print_unknown_confidential_counts(df)</span>
-<span class="sd">        Per-column count of CENSORED / UNKNOWN / MISSING tokens.</span>
+<span class="sd">        Per-column count of UNKNOWN / CONFIDENTIAL / MISSING. In</span>
+<span class="sd">        VICTIM_STATUS, MISSING is a person's status and not a gap.</span>
 <span class="sd">    plot_missing_value_correlation(df)</span>
 <span class="sd">        Wrapper around `missingno.heatmap` with our project styling.</span>
 <span class="sd">    plot_valid_entries_choropleth_shp(df, ...)</span>
-<span class="sd">        Log-color-scaled choropleth of valid (non-missing) entries by</span>
-<span class="sd">        Mexican state, joined to the OSM shapefile by state name.</span>
+<span class="sd">        Choropleth of filled cells by Mexican state, joined to the OSM</span>
+<span class="sd">        shapefile by state name. Four names do not match and show as zero.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span> 
@@ -8823,7 +8814,7 @@ a.anchor-link {
 <span class="c1"># SEX: (Count: 48105, Total: 129830); 37.05%</span>
 <span class="c1"># DATE_OF_INCIDENCE: (Count: 55991, Total: 129830); 43.13%</span>
 <span class="c1"># DATE_OF_REPORT: (Count: 53904, Total: 129830); 41.52%</span>
-<span class="c1"># VICTIM_STATUS: (Count: 124808, Total: 129830); 96.13%</span>
+<span class="c1"># VICTIM_STATUS: (Count: 124808, Total: 129830); 96.13% (47745 confidential, 77063 with the status MISSING)</span>
 <span class="c1"># STATE_ID: (Count: 0, Total: 129830); 0.00%</span>
 <span class="c1"># STATE: (Count: 2936, Total: 129830); 2.26%</span>
 <span class="c1"># MUNICIPALITY_ID: (Count: 0, Total: 129830); 0.00%</span>
@@ -8859,7 +8850,7 @@ a.anchor-link {
     <span class="n">shapefile_state_col</span><span class="o">=</span><span class="s1">'name'</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Creates a static choropleth map of Mexican states showing number of valid (non-missing) entries.</span>
+<span class="sd">    Creates a static choropleth map of Mexican states showing the number of filled cells.</span>
 
 <span class="sd">    Parameters:</span>
 <span class="sd">    - df (pd.DataFrame): Input dataset</span>
@@ -8936,7 +8927,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="Data-Visualization:">Data Visualization:<a class="anchor-link" href="#Data-Visualization:">¶</a></h1><p>With <code>mp_term.csv</code> and <code>pop_term.csv</code> built, everything from here on is <em>analysis</em> — regressions, choropleths, demographic breakdowns. The structure is symmetric between the two countries: for the U.S. (NamUs) we look at scaling, temporal evolution of the scaling exponent, choropleths, and demographic breakdowns; for Mexico (INEGI) we look at the same scaling regression at the state level plus per-100k yearly rates and demographic breakdowns. The Mexico side is necessarily thinner because of the missingness diagnosed above.</p>
+<h1 id="Data-Visualization:">Data Visualization:<a class="anchor-link" href="#Data-Visualization:">¶</a></h1><p>With <code>mp_term.csv</code> and <code>pop_term.csv</code> built, everything from here on is <em>analysis</em>: regressions, choropleths, demographic breakdowns. For the U.S. (NamUs) we look at scaling, temporal evolution of the scaling exponent, choropleths, and demographic breakdowns. For Mexico we look at per-100k yearly rates and demographic breakdowns, and the scaling regression at the state level is in <code>scripts/mexico/regression.py</code>. The Mexico side is thinner because of the missingness described above.</p>
 </div>
 </div>
 </div>
@@ -8996,10 +8987,10 @@ a.anchor-link {
 
 <span class="sd">For each year t in 2010-2024, fits the log-log regression</span>
 <span class="sd">    log10(cases_t) = gamma_t + beta_t * log10(pop_t)</span>
-<span class="sd">on the cumulative-through-year-t (cases, population) pair per County, and</span>
-<span class="sd">tracks how beta(t) evolves. Three figures are produced in sequence:</span>
+<span class="sd">on every county and year through t that has a case, and tracks how beta(t)</span>
+<span class="sd">evolves. Three figures are produced in sequence:</span>
 
-<span class="sd">    1. Cumulative monthly NamUs cases (slope = monthly reporting rate)</span>
+<span class="sd">    1. Cumulative NamUs cases by month of disappearance</span>
 <span class="sd">    2. beta(t) over 2010-2024 with 95% CI error bars</span>
 <span class="sd">    3. Best-vs-worst-fit scatter pair + R-squared(t) trace</span>
 
@@ -9028,11 +9019,11 @@ a.anchor-link {
 <span class="c1"># --- Compute cumulative disappearances</span>
 <span class="n">cumulative_disappearances</span> <span class="o">=</span> <span class="n">monthly_counts</span><span class="o">.</span><span class="n">cumsum</span><span class="p">()</span>
 
-<span class="c1"># --- Filter to plot only from 2000 onward</span>
+<span class="c1"># --- Filter to plot only from 2010 onward</span>
 <span class="n">plot_start</span> <span class="o">=</span> <span class="s1">'2010-01-01'</span>
 <span class="n">cumulative_to_plot</span> <span class="o">=</span> <span class="n">cumulative_disappearances</span><span class="p">[</span><span class="n">cumulative_disappearances</span><span class="o">.</span><span class="n">index</span> <span class="o">&gt;=</span> <span class="n">plot_start</span><span class="p">]</span>
 
-<span class="c1"># --- January data points for markers (from 2000 onward)</span>
+<span class="c1"># --- January data points for markers (from 2010 onward)</span>
 <span class="n">january_points</span> <span class="o">=</span> <span class="n">cumulative_to_plot</span><span class="p">[</span><span class="n">cumulative_to_plot</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">month</span> <span class="o">==</span> <span class="mi">1</span><span class="p">]</span>
 
 <span class="c1"># --- Plot</span>
@@ -9062,7 +9053,7 @@ a.anchor-link {
 
 <span class="n">df</span> <span class="o">=</span> <span class="n">df_primary</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
 
-<span class="c1"># Full year range for cumulative data (1900 to 2024 inclusive)</span>
+<span class="c1"># Full year range for cumulative data (2010 to 2024 inclusive)</span>
 <span class="n">years</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">2010</span><span class="p">,</span> <span class="mi">2025</span><span class="p">))</span>  <span class="c1"># 2025 excluded</span>
 <span class="n">plot_start_year</span> <span class="o">=</span> <span class="mi">2010</span>
 <span class="n">years_to_plot</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># store years for which regression results will be plotted</span>
@@ -9262,7 +9253,7 @@ a.anchor-link {
 <span class="sd">    Plots R² values over time as a time series.</span>
 
 <span class="sd">    Parameters:</span>
-<span class="sd">    - years: list of years (2000 to 2024)</span>
+<span class="sd">    - years: list of years (2010 to 2024)</span>
 <span class="sd">    - r2_values: list of R² values corresponding to each year</span>
 <span class="sd">    """</span>
     <span class="n">r2_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">r2_values</span><span class="p">)</span>
@@ -9494,9 +9485,11 @@ a.anchor-link {
 </tbody>
 </table>
 <ul>
-<li><strong>Rates by county size (first figure).</strong> Counties of 10,000 people or more have between 7.6 and 8.8 cases per 100,000 people over the 56 years, whatever their size. They hold 97% of all cases.</li>
-<li><strong>Why the two count models differ for counties.</strong> Counties under 10,000 people have a higher rate, about 17 per 100,000, from 664 cases. Alaska has 187 of those, and without it the rate is about 12. The negative binomial gives these counties more weight. On counties of 10,000 people or more, both models agree with $\beta = 1$.</li>
-<li><strong>A test of the methods.</strong> On simulated counties whose true $\beta$ is 1, the log–log fit gives 0.67 on average and Poisson gives 1.00.</li>
+<li><strong>Rates by county size (first figure).</strong> The six groups of counties with 10,000 people or more average 7.6 to 8.8 cases per 100,000 people over the 56 years, though single counties vary far more. They hold 97% of the cases in the fit.</li>
+<li><strong>Cases the fit leaves out.</strong> 812 of the 24,486 cases from 1969–2024 match no population, 669 of them in Alaska, mostly because of the missing early years described in the SEER step, and most of the rest because of spelling. With every case placed, counties under 10,000 people have about 26 per 100,000, from 1,018 cases (over half of them in Alaska), and the larger groups have 7.6 to 9.4. That was done in December 2026, and its code is not in this repository.</li>
+<li><strong>Why the two count models differ for counties.</strong> Counties under 10,000 people have a higher rate, about 17 per 100,000, from 664 cases. Alaska has 187 of those, and without it the rate is about 12. Brooks County, Texas has 114 of the other 477, and without both the rate is about 9. The negative binomial gives these counties more weight. On counties of 10,000 people or more, both models agree with $\beta = 1$.</li>
+<li><strong>A test of the methods.</strong> On simulated counties whose true $\beta$ is 1, the log–log fit gives 0.67 on average and Poisson gives 1.00. The negative binomial is not part of this test.</li>
+<li><strong>Metro areas.</strong> The rows for CSAs, CBSAs, MSAs and MicroSAs also depend on which crosswalk version is used for which years, so this fit does not settle whether their $\beta$ differs from 1.</li>
 <li><strong>Year by year (second figure).</strong> The log–log $\beta_t$ for counties rises from an average of 0.08 in the 1970s to 0.23 in the 2020s. The Poisson average stays between 0.96 and 1.06 in every decade.</li>
 </ul>
 </div>
@@ -9523,8 +9516,9 @@ a.anchor-link {
 <span class="sd">    E[cases_u] = exp(gamma) * coverage_u * pop_u ** beta</span>
 <span class="sd">beta means the same thing as in regressions.py. coverage_u allows for places</span>
 <span class="sd">that are listed for only part of the window: metro areas are created, retired</span>
-<span class="sd">and renumbered, so are a few counties, and the population panel starts in 1990</span>
-<span class="sd">for Alaska and 2000 for Hawaii. coverage is 1 for a place listed in every year.</span>
+<span class="sd">and renumbered, so are a few counties, and our population panel starts in 1980</span>
+<span class="sd">for New York City, 1990 for Alaska and 2000 for Hawaii. coverage is 1 for a</span>
+<span class="sd">place listed in every year.</span>
 <span class="sd">Two count models are fitted:</span>
 
 <span class="sd">    - Poisson. Follows the total number of cases, so large places carry most of</span>
@@ -9563,8 +9557,8 @@ a.anchor-link {
 
 
 <span class="c1"># ---------------------------------------------------------------------------</span>
-<span class="c1"># Load the cases and the population panel. For each year the panel lists every</span>
-<span class="c1"># place that existed, with or without cases, which is where the zeros come from.</span>
+<span class="c1"># Load the cases and the population panel. For each year the panel lists places</span>
+<span class="c1"># with and without cases, which is where the zeros come from.</span>
 <span class="c1"># State names are upper case in one file only, so both are upper-cased.</span>
 <span class="c1"># ---------------------------------------------------------------------------</span>
 <span class="n">df_cases</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="sa">r</span><span class="s1">'F:\dsl_CLIMA\projects\submittable\missing persons\export\mp_term.csv'</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="p">{</span><span class="s1">'FIPS'</span><span class="p">:</span> <span class="nb">str</span><span class="p">},</span> <span class="n">low_memory</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
@@ -9884,7 +9878,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="Demographic-Plots:">Demographic Plots:<a class="anchor-link" href="#Demographic-Plots:">¶</a></h3><p>The demographic block answers the <em>who</em> and <em>where</em> questions that the scaling regressions don't: what CBSA types absorb most of the case mass, where cases concentrate geographically, and how the demographic mix of victims (sex, age, ethnicity) looks once you condition on a reporting-window.</p>
+<h3 id="Demographic-Plots:">Demographic Plots:<a class="anchor-link" href="#Demographic-Plots:">¶</a></h3><p>The demographic block answers the <em>who</em> and <em>where</em> questions that the scaling regressions don't: which CBSA types have most of the cases, where cases concentrate geographically, and how the demographic mix of the people listed (sex, age, ethnicity) looks within a window of years.</p>
 </div>
 </div>
 </div>
@@ -10005,8 +9999,8 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h4 id="Choropleth-Plots:">Choropleth Plots:<a class="anchor-link" href="#Choropleth-Plots:">¶</a></h4><p>Two choropleths of cumulative NamUs cases over 2010–2024 — one at the <strong>county</strong> level and one at the <strong>state</strong> level, both on a log color scale so that the heavy-tailed distribution of cases doesn't crush the low-case counties to a single shade. We deliberately exclude Alaska, Hawaii, and Puerto Rico (state FIPS 02, 15, 72) so the visual stays focused on the continental U.S. — AK and HI distort the bounding box, and PR doesn't have a SEER population panel.</p>
-<p>The county-level map is where the <em>spatial</em> story shows up most cleanly: a roughly linear gradient with population, plus visible concentrations along the Mexican border, the I-5 corridor, the I-10 corridor, and the Eastern Seaboard. The state-level map is mostly a population map by design.</p>
+<h4 id="Choropleth-Plots:">Choropleth Plots:<a class="anchor-link" href="#Choropleth-Plots:">¶</a></h4><p>Two choropleths of the number of NamUs cases, one at the <strong>county</strong> level and one at the <strong>state</strong> level. They have no date filter, although their titles say 1969–2024. Both are on a log color scale so that counties with few cases don't all get the same shade. We deliberately exclude Alaska, Hawaii, and Puerto Rico (state FIPS 02, 15, 72) so the visual stays focused on the continental U.S. (AK and HI distort the bounding box, and PR was dropped in the cleaning).</p>
+<p>Neither map divides by population, so they mostly show where people live. Counties without a case are white. The county map leaves out most of Connecticut's cases, because those up to 2022 carry county codes that the 2024 outlines no longer have.</p>
 </div>
 </div>
 </div>
@@ -10019,13 +10013,12 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
-<span class="sd">County- and state-level choropleths of cumulative NamUs cases (1969-2024).</span>
+<span class="sd">County- and state-level choropleths of the number of NamUs cases (no date</span>
+<span class="sd">filter, although the titles say 1969-2024).</span>
 
 <span class="sd">Two log-color-scaled maps of the continental U.S. (Alaska, Hawaii, and</span>
-<span class="sd">Puerto Rico excluded so the bounding box stays tight). The county-level</span>
-<span class="sd">map is where the spatial story shows up most cleanly -- visible</span>
-<span class="sd">concentrations along the Mexican border, the I-5 corridor, the I-10</span>
-<span class="sd">corridor, and the Eastern Seaboard.</span>
+<span class="sd">Puerto Rico excluded so the bounding box stays tight). They are not divided</span>
+<span class="sd">by population, so they mostly show where people live.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
@@ -10242,7 +10235,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h4 id="Pie-Charts:">Pie Charts:<a class="anchor-link" href="#Pie-Charts:">¶</a></h4><p>Sex distribution of NamUs cases over 2010–2024 as a simple pie. Two things to flag before reading it: (1) NamUs only records <em>sex</em> as reported by the agency filing the case, so it's binary in the data even though the underlying population obviously isn't; (2) we drop records where Sex is <code>MISSING</code>/<code>UNKNOWN</code>/<code>CENSORED</code> <em>before</em> computing percentages, so the chart shows the conditional distribution among records with a usable sex field.</p>
+<h4 id="Pie-Charts:">Pie Charts:<a class="anchor-link" href="#Pie-Charts:">¶</a></h4><p>Sex distribution of NamUs cases over 1969–2024 as a simple pie. NamUs only records <em>sex</em> as reported by the agency filing the case, so it's binary in the data even though the underlying population isn't. Every record has a usable sex field, so none is dropped.</p>
 </div>
 </div>
 </div>
@@ -10257,10 +10250,8 @@ a.anchor-link {
 <div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
 <span class="sd">Sex distribution pie chart for NamUs cases.</span>
 
-<span class="sd">Conditional on a usable Sex field over the window, with rows whose Sex</span>
-<span class="sd">tokenized to MISSING / UNKNOWN / CENSORED dropped *before* computing</span>
-<span class="sd">percentages. The chart shows the conditional distribution among usable</span>
-<span class="sd">records, not the raw distribution.</span>
+<span class="sd">Covers the cases dated 1969-2024. Sex is Male or Female in every record, so</span>
+<span class="sd">no row is dropped for it.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
@@ -10324,9 +10315,9 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h4 id="Population-Pyramids:">Population Pyramids:<a class="anchor-link" href="#Population-Pyramids:">¶</a></h4><p>A standard age × sex pyramid of cumulative NamUs cases [1969–2024]. The age bins are <em>non-uniform</em> on purpose — they mirror standard Census age-group cuts in the low and high tails (Under 5, 5–9, 10–14, 15–17, 18–19, 20, 21, ..., 85+) so we can compare the shape against published Census pyramids without rebinning.</p>
-<p>One non-trivial detail in the code below: NamUs reports <code>CurrentMinAge</code> and <code>CurrentMaxAge</code> rather than a single age, since for unsolved cases the subject's <em>current</em> age is an interval (they were N at disappearance, the case is still open T years later, so their current age is somewhere in <code>[N + T_lower, N + T_upper]</code>). To handle that we expand each record into every age bin that <em>overlaps</em> <code>[CurrentMinAge, CurrentMaxAge]</code> — i.e. a record with current age 22–26 contributes to both the 22–24 bin and the 25–29 bin. That overcounts slightly but it's the only way to preserve the interval uncertainty without dropping records.</p>
-<p>Worth keeping in mind that the pyramid is over the subject's <strong>current age</strong>, <em>not</em> their age at disappearance. A case from the 1970s whose subject is still missing ages along with the case, which is why the cumulative pyramid has a substantial middle-aged and older population that wouldn't appear if we had aggregated by age-at-incidence (as the Mexico INEGI demographics do further down). Modal bracket here is in the 40–59 range, with N = 23,674 usable records out of the 25,532 total.</p>
+<h4 id="Population-Pyramids:">Population Pyramids:<a class="anchor-link" href="#Population-Pyramids:">¶</a></h4><p>A standard age × sex pyramid of cumulative NamUs cases [1969–2024]. The age bins are <em>non-uniform</em> on purpose, and mirror standard Census age-group cuts in the low and high tails (Under 5, 5–9, 10–14, 15–17, 18–19, 20, 21, ..., 85+) so we can compare the shape against published Census pyramids without rebinning. A bin that covers fewer years gets a shorter bar, so the dips at 20, 21 and between 60 and 69 come from the bins.</p>
+<p>NamUs reports <code>CurrentMinAge</code> and <code>CurrentMaxAge</code>, which are the same for 99.3% of the records. Where they differ, we count the record in every age bin that <em>overlaps</em> <code>[CurrentMinAge, CurrentMaxAge]</code>, which adds 18 entries to the 23,674.</p>
+<p>The pyramid is over the subject's <strong>current age</strong>, <em>not</em> their age at disappearance. A case from the 1970s whose subject is still missing ages along with the case, which is why the cumulative pyramid leans older than one by age-at-incidence would (as the Mexico demographics do further down). The median current age is 54, with N = 23,674 records dated 1969–2024. The raw NamUs file also has the age when the person went missing (median 32), which our cleaning leaves out.</p>
 </div>
 </div>
 </div>
@@ -10346,11 +10337,11 @@ a.anchor-link {
 
 <span class="sd">    1. The pyramid is over the subject's *current* age, not their age at</span>
 <span class="sd">       disappearance. A person who disappeared at 25 in 1990 shows up in</span>
-<span class="sd">       the 55-59 bin if their case is still open.</span>
+<span class="sd">       the 60-61 bin if their case is still open.</span>
 
-<span class="sd">    2. NamUs reports CurrentMinAge and CurrentMaxAge rather than a single</span>
-<span class="sd">       age. We expand each record into every age bin that overlaps the</span>
-<span class="sd">       reported interval to preserve that uncertainty.</span>
+<span class="sd">    2. NamUs reports CurrentMinAge and CurrentMaxAge. They are the same</span>
+<span class="sd">       for 99.3% of records. Where they differ, the record is counted in</span>
+<span class="sd">       every age bin that overlaps the interval.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
@@ -10475,8 +10466,8 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h4 id="Bar-Charts-of-Ethnicity/Race-Distribution:">Bar Charts of Ethnicity/Race Distribution:<a class="anchor-link" href="#Bar-Charts-of-Ethnicity/Race-Distribution:">¶</a></h4><p>Horizontal bar chart of the ethnicity distribution among NamUs cases with a usable <code>Ethnicity</code> field. Two things to be aware of when reading this: (1) NamUs's <code>primaryEthnicity</code> is a single field reported by the filing agency, so cases of mixed-ethnicity subjects collapse to whichever ethnicity the agency picked; (2) categories with &lt; 3% of total cases are grouped into "Other" so that the long tail of rarely-reported labels doesn't dominate the y-axis.</p>
-<p>The chart serves mostly as a <em>baseline</em> for further analysis — comparing the NamUs ethnicity mix against the underlying U.S. census ethnicity mix is what tells you whether any group is <em>over</em>- or <em>under</em>-represented in the missing persons population.</p>
+<h4 id="Bar-Charts-of-Ethnicity/Race-Distribution:">Bar Charts of Ethnicity/Race Distribution:<a class="anchor-link" href="#Bar-Charts-of-Ethnicity/Race-Distribution:">¶</a></h4><p>Horizontal bar chart of the ethnicity distribution among NamUs cases with a usable <code>Ethnicity</code> field. NamUs's <code>primaryEthnicity</code> is a single field, and people listed under more than one group are counted as "Multiple". Categories with &lt; 3% of total cases are grouped into "Other" so that the long tail of rarely-reported labels doesn't dominate the y-axis. That group includes American Indian and Alaska Native people and Asian people.</p>
+<p>The chart serves mostly as a <em>baseline</em> for further analysis. Comparing it with the census only describes the people still listed in NamUs, since a difference can come from who goes missing, who is found or whose case is entered.</p>
 </div>
 </div>
 </div>
@@ -10590,7 +10581,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Mexico-INEGI-Visuals:">Mexico INEGI Visuals:<a class="anchor-link" href="#Mexico-INEGI-Visuals:">¶</a></h2><p>The Mexico-side visualizations are deliberately narrower than the U.S. side because of the missingness diagnosed earlier — we don't trust year-resolved or municipality-resolved aggregates, but the cumulative state-level signal and the (cumulative) demographic breakdowns are well-supported. Three figures here: a per-100k rate over the last 20 years (preferring <code>DATE_OF_INCIDENCE</code> and falling back to <code>DATE_OF_REPORT</code> to maximize coverage), a cumulative state-level log-log scaling regression, and the sex + age-at-incidence demographic plots.</p>
+<h2 id="Mexico-RNPDNO-Visuals:">Mexico RNPDNO Visuals:<a class="anchor-link" href="#Mexico-RNPDNO-Visuals:">¶</a></h2><p>The Mexico-side visualizations are narrower than the U.S. side because of the missingness described earlier. The figures here are a per-100k rate over the last 20 years and the sex + age-at-incidence demographic plots.</p>
 </div>
 </div>
 </div>
@@ -10601,8 +10592,8 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="Scaling-per-100k-%5B2006-2025%5D:">Scaling per 100k [2006-2025]:<a class="anchor-link" href="#Scaling-per-100k-%5B2006-2025%5D:">¶</a></h3><p>The cell below is a lightly-modified version of the <code>@lapanquecita</code> Plotly script that comes with the figshare dataset — it computes the yearly <em>rate</em> of missing persons per 100,000 inhabitants for a given Mexican state (state_id = 0 for the national total) over the most recent 20 years. To beat back the date-missingness we prefer <code>DATE_OF_INCIDENCE</code> and fall back to <code>DATE_OF_REPORT</code> whenever the incidence date is blank, which recovers most records that would otherwise be excluded.</p>
-<p>This is the most readable view of the Mexican crisis at the national level: the per-100k rate sits at <strong>0.16 in 2006</strong>, climbs to <strong>3.08 by 2010</strong>, and reaches <strong>5.89 in 2024</strong> — a ~37× increase across the window. The cumulative total over 2006–2025 is <strong>77,249 actively-missing cases</strong> (excluding confidential records). The visible step-up in 2010 corresponds to the years following the start of the Mexican drug war's most violent phase, and the curve has not returned to pre-2010 levels in any subsequent year.</p>
+<h3 id="Scaling-per-100k-%5B2006-2025%5D:">Scaling per 100k [2006-2025]:<a class="anchor-link" href="#Scaling-per-100k-%5B2006-2025%5D:">¶</a></h3><p>The cell below is a lightly-modified version of the <code>@lapanquecita</code> Plotly script that comes with the figshare dataset. It computes the yearly <em>rate</em> of missing persons per 100,000 inhabitants for a given Mexican state (state_id = 0 for the national total) over the most recent 20 years. It uses <code>DATE_OF_INCIDENCE</code> and falls back to <code>DATE_OF_REPORT</code> where the incidence date is unknown, so 4,894 people stand in the year of their report. <code>plots/mexico/0.png</code> is <code>@lapanquecita</code>'s own picture, which comes with the dataset.</p>
+<p>The chart covers <strong>77,249 people</strong>, 2006–2025. It leaves out 47,745 confidential records, 3,285 with no date and 1,551 from before 2006. The rate is <strong>0.16</strong> for 2006 (175 people) and <strong>5.89</strong> for 2024 (7,796 people), but the two cannot be compared fairly, because people since found are not in the file, and people from recent years have had less time to be found. The bar for 2025 counts only to June 30, but is divided by the whole year's population.</p>
 </div>
 </div>
 </div>
@@ -10867,12 +10858,12 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="INEGI-Age-&amp;-Sex-Demographic-Plots:">INEGI Age &amp; Sex Demographic Plots:<a class="anchor-link" href="#INEGI-Age-&amp;-Sex-Demographic-Plots:">¶</a></h3><p>The INEGI demographic block mirrors the NamUs one — a sex distribution pie and an age-at-incidence bar chart. Two caveats worth flagging <em>before</em> reading these:</p>
+<h3 id="Mexico-Age-&amp;-Sex-Demographic-Plots:">Mexico Age &amp; Sex Demographic Plots:<a class="anchor-link" href="#Mexico-Age-&amp;-Sex-Demographic-Plots:">¶</a></h3><p>This block mirrors the NamUs one, with a sex distribution pie and an age-at-incidence bar chart.</p>
 <ul>
-<li><strong>Sex</strong> is <code>MISSING</code> / <code>CONFIDENTIAL</code> for ~37% of records, so the pie shows all four states (MISSING, CONFIDENTIAL, MALE, FEMALE) rather than collapsing them — that way the chart honestly shows how much of the data is missing rather than pretending the conditional distribution among reported cases is the same as the overall distribution.</li>
-<li><strong>Age at incidence</strong> is computed as <code>(DATE_OF_INCIDENCE - DATE_OF_BIRTH) / 365</code>, so the histogram only counts records that have <em>both</em> dates. Given that <code>DATE_OF_BIRTH</code> is 59% missing and <code>DATE_OF_INCIDENCE</code> is 43% missing, the usable sample for this plot is much smaller than the 129,830 total — closer to ~30k records.</li>
+<li><strong>Sex</strong> is <code>CONFIDENTIAL</code> for ~37% of records, so the pie shows that as its own slice next to MALE and FEMALE. The 360 records marked <code>UNKNOWN</code> fall out, because the code looks for <code>MISSING</code>. Where the sex is known, 76% are men and 24% are women.</li>
+<li><strong>Age at incidence</strong> is computed as <code>(DATE_OF_INCIDENCE - DATE_OF_BIRTH) / 365</code>, so the histogram only counts records that have <em>both</em> dates, 47,847 of the 129,830. About 300 of the 1,291 people in "70+" have a birth date of January 1, 1900 or the day before, probably because it was not known.</li>
 </ul>
-<p>What's striking even with that loss: the modal age bracket is <strong>20–29</strong>, with a long tail into the 30s and 40s and a non-trivial cluster in the 10–19 bracket. The young-adult skew is the same shape we see in the NamUs population pyramid, which suggests the demographics-of-disappearance are remarkably consistent across the two countries even when the <em>scale</em> and the <em>cause</em> are very different.</p>
+<p>The largest age bracket is <strong>20–29</strong>, followed by 30–39. The NamUs population pyramid cannot be set beside this chart, because it shows current ages.</p>
 </div>
 </div>
 </div>
@@ -10885,19 +10876,17 @@ a.anchor-link {
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="sd">"""</span>
-<span class="sd">Demographic visualizations for the Mexico INEGI dataset.</span>
+<span class="sd">Demographic visualizations for Mexico's registry (RNPDNO).</span>
 
-<span class="sd">Two figures produced from the raw INEGI cases dump:</span>
+<span class="sd">Two figures produced from the raw registry file:</span>
 
-<span class="sd">    1. Pie chart of the sex distribution. CONFIDENTIAL / MISSING rows are</span>
-<span class="sd">       deliberately *not* dropped, so the chart honestly shows the</span>
-<span class="sd">       censorship overlay (~37% of records) rather than pretending the</span>
-<span class="sd">       conditional distribution among non-censored cases is the same as</span>
-<span class="sd">       the overall one.</span>
+<span class="sd">    1. Pie chart of the sex distribution. CONFIDENTIAL rows (~37% of</span>
+<span class="sd">       records) are deliberately *not* dropped. The 360 rows marked UNKNOWN</span>
+<span class="sd">       do fall out, because the code looks for MISSING.</span>
 
 <span class="sd">    2. Histogram of age at incidence, computed as</span>
 <span class="sd">       (DATE_OF_INCIDENCE - DATE_OF_BIRTH) / 365. Because both date</span>
-<span class="sd">       columns are sparse the usable sample is ~47k records out of the</span>
+<span class="sd">       columns are sparse the usable sample is 47,847 records out of the</span>
 <span class="sd">       129,830 total.</span>
 <span class="sd">"""</span>
 
@@ -11013,19 +11002,17 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="Results-&amp;-Discussion:">Results &amp; Discussion:<a class="anchor-link" href="#Results-&amp;-Discussion:">¶</a></h1><p>Pulling the figures together, three findings worth flagging:</p>
-<ul>
+<h1 id="Results-&amp;-Discussion:">Results &amp; Discussion:<a class="anchor-link" href="#Results-&amp;-Discussion:">¶</a></h1><ul>
 <li><strong>U.S. cases are close to proportional to population.</strong> With every place kept in, the Poisson $\beta$ for 1969–2024 is between <strong>0.93 and 1.00</strong> at all six levels, and 0.997 (95% CI $[0.947, 1.047]$) for counties. The negative binomial model gives 0.843 for counties. That value depends on the smallest counties, especially those in Alaska, and its interval just reaches 1 once counties in the same state are allowed to be related. The log–log fit gives 0.665 for counties, but it drops the 1,000 counties with no cases and comes out too low.</li>
 <li><strong>Most of the rise in the yearly U.S. $\beta(t)$ comes from the method.</strong> The yearly log–log fits rise over time: the State average goes from 0.45 in the 1970s to 0.96 in the 2020s. In a simulation where every state keeps a fixed share of the cases, that average still goes from 0.48 to 0.88, only because yearly cases grow. Fitted with Poisson on every place, the County average stays between 0.96 and 1.06 in every decade. The State average moves more, from 0.84 to 1.10, partly because Alaska enters the population table only in 1990.</li>
-<li><strong>Mexico's per-100k rate has risen by a factor of ~37 in twenty years.</strong> The national rate climbs from 0.16 per 100,000 in 2006 to 5.89 per 100,000 in 2024, with a clear step-up after 2009. The cumulative state-level scaling exponent is $\beta_{MX} \approx 1.11$ with 95% CI $[0.66, 1.57]$ and $R^2 = 0.455$ — the point estimate is mildly <strong>superlinear</strong> but the CI doesn't exclude 1, so taken alone it's not strong evidence against per-capita scaling. The more striking finding is the <em>sign</em> of the point estimate combined with Mexico's runaway per-100k rate: even if $\beta_{MX} \approx 1$, the <em>intercept</em> $\gamma$ is climbing rapidly year-over-year, which is the formal signature of a country in the middle of an active crisis rather than a stable reporting regime.</li>
+<li><strong>It is not clear whether Mexico's records keep pace with population.</strong> The cumulative state-level fit in <code>scripts/mexico/regression.py</code> uses the 126,894 records with a state and gives $\beta_{MX} \approx 1.11$, with 95% CI $[0.66, 1.57]$ and $R^2 = 0.455$. The interval includes 1, so larger states may have more records for their size, or fewer. Nothing was fitted by year.</li>
 </ul>
 <h3 id="Caveats:">Caveats:<a class="anchor-link" href="#Caveats:">¶</a></h3><ul>
-<li><strong>Reporting vs. incidence.</strong> Both NamUs and INEGI count <em>reports</em>, not the true underlying incidence of disappearance. A jurisdiction that doesn't file to NamUs looks the same as one with no cases, so a U.S. $\beta$ near 1 describes what is recorded and could hide a real pattern; a Mexican state that suppresses or delays reporting will show artificially low rates. This is the fundamental limit on causal inference from this data.</li>
-<li><strong>Mexico's missingness budget.</strong> As noted at the top, ~43% of INEGI rows are missing <code>DATE_OF_INCIDENCE</code> and ~41% are missing <code>MUNICIPALITY</code>. We compensate by restricting Mexico analyses to cumulative state-level aggregates, which the data <em>can</em> support, but any year-resolved or municipality-resolved Mexican analysis should be treated with skepticism.</li>
-<li><strong>NamUs's coverage gap.</strong> NamUs is a <em>voluntary</em> federal database — state participation varies, and many cases that are listed in NCIC never make it to NamUs. The 25,532-case count we work with is therefore a lower bound on the true U.S. missing persons population.</li>
+<li><strong>Reporting vs. incidence.</strong> Both NamUs and the RNPDNO count <em>reports</em>, not the true underlying incidence of disappearance, and people since found are not in either file. A jurisdiction that doesn't file to NamUs looks the same as one with no cases, so a U.S. $\beta$ near 1 describes what is recorded and could hide a real pattern. A Mexican state where fewer disappearances are reported will also look lower than it is.</li>
+<li><strong>What Mexico's registry leaves out.</strong> As noted at the top, ~43% of the rows have no usable <code>DATE_OF_INCIDENCE</code> and ~41% have no <code>MUNICIPALITY</code>. The state-level fit needs neither. The yearly rates and the sex and age plots describe some states better than others, because the confidential share differs so much between them.</li>
+<li><strong>NamUs's coverage gap.</strong> Only <a href="https://nij.ojp.gov/namus">17 states</a> require police to use NamUs, and elsewhere it is <em>voluntary</em>, so many cases that are listed in NCIC are not in NamUs. The 25,532 cases we work with are not a count of everyone who is missing in the U.S.</li>
+<li><strong>Comparing years and countries.</strong> Both registries list people still missing in July 2025 by the year they disappeared (in Mexico, the year of the report where that date is missing), so recent years can look higher because older cases have had more time to be resolved. Neither list can show whether more people go missing now than before. We do not compare the two countries' numbers, because the registries follow different rules.</li>
 </ul>
-<h3 id="Significance:">Significance:<a class="anchor-link" href="#Significance:">¶</a></h3><p>The scaling exponents put a number on how recorded cases are spread across places of different size, and the U.S. result shows how much that number can depend on the places with no cases. They do not separate the two countries. At the state level the log–log intervals overlap and both include 1: $[0.723, 1.036]$ for the U.S. and $[0.659, 1.567]$ for Mexico.</p>
-<p>What does differ is how fast the yearly records rise: from 0.16 to 5.89 per 100,000 in Mexico between 2006 and 2024, and from 0.17 to 0.41 in NamUs. Both registries list people still missing in July 2025 by the year they disappeared (in Mexico, the year of the report where that date is missing), so recent years can look higher because older cases have had more time to be resolved. The same regressions can in principle be re-run on any country with state-level case counts and population estimates.</p>
 </div>
 </div>
 </div>
@@ -11041,8 +11028,8 @@ a.anchor-link {
 <li><p><strong>University of Brown’s Guide to Census Data</strong><br/>
 <a href="https://libguides.brown.edu/census/histmicro">https://libguides.brown.edu/census/histmicro</a></p>
 </li>
-<li><p><strong>US Census Population Estimates by County (1969–2022)</strong><br/>
-<a href="https://seer.cancer.gov/popdata.thru.2022/download.html">https://seer.cancer.gov/popdata.thru.2022/download.html</a></p>
+<li><p><strong>SEER Population Estimates by County (now 1969–2024)</strong><br/>
+<a href="https://seer.cancer.gov/popdata/download.html">https://seer.cancer.gov/popdata/download.html</a></p>
 </li>
 <li><p><strong>SEER FIPS Updates (1969–2022)</strong><br/>
 <a href="https://seer.cancer.gov/seerstat/variables/countyattribs/time-dependent.html">https://seer.cancer.gov/seerstat/variables/countyattribs/time-dependent.html</a></p>
@@ -11056,12 +11043,8 @@ a.anchor-link {
 </ul>
 <hr/>
 <h3 id="Missing-Persons-Scrapers-&amp;-Tools">Missing Persons Scrapers &amp; Tools<a class="anchor-link" href="#Missing-Persons-Scrapers-&amp;-Tools">¶</a></h3><h4 id="NightOwlRecon-(NamUS-Data)">NightOwlRecon (NamUS Data)<a class="anchor-link" href="#NightOwlRecon-(NamUS-Data)">¶</a></h4><ul>
-<li><p><strong>GitHub Repository</strong><br/>
-<a href="https://github.com/NightOwlRecon/NamUs-Data/blob/main/namus.py">https://github.com/NightOwlRecon/NamUs-Data/blob/main/namus.py</a></p>
-</li>
-<li><p><strong>Extracted <code>.json</code> Dataset</strong><br/>
-<a href="https://drive.google.com/file/d/1k8PRzRlwE_Ti52enW4qjNX0bInr5Pf0g/view?usp=sharing">https://drive.google.com/file/d/1k8PRzRlwE_Ti52enW4qjNX0bInr5Pf0g/view?usp=sharing</a></p>
-</li>
+<li><strong>GitHub Repository</strong><br/>
+<a href="https://github.com/NightOwlRecon/NamUs-Data/blob/main/namus.py">https://github.com/NightOwlRecon/NamUs-Data/blob/main/namus.py</a></li>
 </ul>
 <h4 id="Prepager-(NamUS-Scraper)">Prepager (NamUS Scraper)<a class="anchor-link" href="#Prepager-(NamUS-Scraper)">¶</a></h4><ul>
 <li><strong>GitHub Repository</strong><br/>
@@ -11081,38 +11064,27 @@ a.anchor-link {
 </ul>
 <hr/>
 <h2 id="South-American-&amp;-Latin-American-Missing-Persons-Data">South American &amp; Latin American Missing Persons Data<a class="anchor-link" href="#South-American-&amp;-Latin-American-Missing-Persons-Data">¶</a></h2><h3 id="Mexico">Mexico<a class="anchor-link" href="#Mexico">¶</a></h3><ul>
-<li><p><strong>INEGI Missing &amp; Unaccounted-for Persons Dataset</strong><br/>
-<a href="https://figshare.com/articles/dataset/Missing_and_Unaccounted-for_People_in_Mexico_1960s_2025_/28283000">https://figshare.com/articles/dataset/Missing_and_Unaccounted-for_People_in_Mexico_1960s_2025_/28283000</a></p>
-</li>
-<li><p><strong>Governmental Crime &amp; Missing Persons Report</strong><br/>
-<a href="https://www.gob.mx/sesnsp/acciones-y-programas/incidencia-delictiva-del-fuero-comun-nueva-metodologia">https://www.gob.mx/sesnsp/acciones-y-programas/incidencia-delictiva-del-fuero-comun-nueva-metodologia</a></p>
+<li><p><strong>RNPDNO Missing &amp; Unaccounted-for Persons Dataset (Montserrat Mora, Version 4)</strong><br/>
+<a href="https://doi.org/10.6084/m9.figshare.28283000.v4">https://doi.org/10.6084/m9.figshare.28283000.v4</a></p>
 </li>
 <li><p><strong>OpenStreetMap Mexican State Shape Files</strong>
 <a href="https://github.com/jschleuss/mexican-states">https://github.com/jschleuss/mexican-states</a></p>
 </li>
-</ul>
-<h3 id="New-Mexico">New Mexico<a class="anchor-link" href="#New-Mexico">¶</a></h3><ul>
-<li><strong>INEGI Missing Persons (ELCRI)</strong><br/>
-<a href="https://elcri.men/en/about/">https://elcri.men/en/about/</a></li>
+<li><p><strong>ELCRI (Diego Valle-Jones), a Site on Crime in Mexico</strong><br/>
+<a href="https://elcri.men/en/about/">https://elcri.men/en/about/</a></p>
+</li>
 </ul>
 <h3 id="Colombia">Colombia<a class="anchor-link" href="#Colombia">¶</a></h3><ul>
-<li><strong>SIEDCO Missing Persons Statistics (National Police)</strong><br/>
+<li><strong>SIEDCO Crime Statistics (National Police)</strong><br/>
 <a href="https://www.policia.gov.co/estadistica-delictiva">https://www.policia.gov.co/estadistica-delictiva</a></li>
 </ul>
 <h3 id="Argentina">Argentina<a class="anchor-link" href="#Argentina">¶</a></h3><ul>
-<li><p><strong>Personas Perdidas</strong><br/>
-<a href="http://personasperdidas.org.ar/looking_for_their_families">http://personasperdidas.org.ar/looking_for_their_families</a></p>
-</li>
-<li><p><strong>Police Reports (2020–2024)</strong><br/>
+<li><p><strong>Calls to Line 145 on Human Trafficking (2020–2024)</strong><br/>
 <a href="https://www.datos.gob.ar/dataset/justicia-lucha-contra-trata-personas---llamados-linea-145---denuncias/archivo/justicia_4b786057-973f-4bd6-9594-8b74233ad9b1">https://www.datos.gob.ar/dataset/justicia-lucha-contra-trata-personas---llamados-linea-145---denuncias/archivo/justicia_4b786057-973f-4bd6-9594-8b74233ad9b1</a></p>
 </li>
 <li><p><strong>Federal System for Searching for Missing and Lost Persons – Management Report</strong><br/>
 <a href="https://www.argentina.gob.ar/sites/default/files/ministerio-seguridad-argentina-informe-gestion-sifebu-2024.pdf">https://www.argentina.gob.ar/sites/default/files/ministerio-seguridad-argentina-informe-gestion-sifebu-2024.pdf</a></p>
 </li>
-</ul>
-<h3 id="Brazil">Brazil<a class="anchor-link" href="#Brazil">¶</a></h3><ul>
-<li><strong>Missing Persons &amp; Forced Disappearances (Academic Article)</strong><br/>
-<a href="https://www.sciencedirect.com/science/article/pii/S2665910722000330">https://www.sciencedirect.com/science/article/pii/S2665910722000330</a></li>
 </ul>
 <hr/>
 <h2 id="Anecdotal-/-Qualitative-Data-&amp;-Additional-Resources">Anecdotal / Qualitative Data &amp; Additional Resources<a class="anchor-link" href="#Anecdotal-/-Qualitative-Data-&amp;-Additional-Resources">¶</a></h2><ul>
@@ -11125,7 +11097,7 @@ a.anchor-link {
 <li><p><strong>The Lost People – NamUS Choropleth Mapping</strong><br/>
 <a href="https://jseibel55.github.io/The-Lost-People/#collapseThree">https://jseibel55.github.io/The-Lost-People/#collapseThree</a></p>
 </li>
-<li><p><strong>A Consistent County-Level Spatial Crosswalk Since 1790</strong><br/>
+<li><p><strong>A Consistent County-Level Crosswalk for US Spatial Data since 1790</strong><br/>
 <a href="https://fpeckert.me/papers/egp-spatialcrosswalk.pdf">https://fpeckert.me/papers/egp-spatialcrosswalk.pdf</a></p>
 </li>
 </ul>
