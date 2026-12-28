@@ -6,14 +6,14 @@ window:
 
     plots/demographics/[2010-2024]/[2010-2024]_mp_county_choropleth.png
         County-level cumulative case counts, joined to the 2024 Census
-        county shapefile by GEOID.
+        county shapefile by GEOID. That file lacks Connecticut's old
+        counties, so its cases from before 2023 are not drawn.
 
     plots/demographics/[2010-2024]/[2010-2024]_mp_state_choropleth.png
         State-level cumulative case counts, joined to the 2024 Census
         state shapefile by STATEFP (the first two digits of every FIPS).
 
-Log color scale because the case-count distribution is heavy-tailed -- a
-linear scale would push every county that isn't LA into the same shade.
+Log color scale because the case-count distribution is heavy-tailed.
 Alaska, Hawaii, and Puerto Rico (STATEFP 02 / 15 / 72) are excluded so the
 continental-US bounding box stays tight.
 
@@ -59,7 +59,7 @@ gdf_states_2024['STATEFP'] = gdf_states_2024['STATEFP'].astype(str)
 
 # ---------------------------------------------------------------------------
 # Drop AK, HI, PR (STATEFP 02, 15, 72). AK and HI distort the bounding box
-# and PR has no SEER population panel for normalization.
+# and PR's cases were dropped in cleaning.
 # ---------------------------------------------------------------------------
 conus_states = {'02', '15', '72'}
 gdf_2024 = gdf_2024[~gdf_2024['STATEFP'].isin(conus_states)].copy()

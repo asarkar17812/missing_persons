@@ -2,11 +2,12 @@
 Per-100,000-inhabitants yearly missing-persons rate for Mexico.
 
 Originally written by @lapanquecita and bundled with the figshare release of
-the RNPDNO dataset; only minor formatting and inline documentation have been
-added here. The script consumes the cleaned INEGI cases file and the Mexican
-state-population panel, computes the rate of missing persons per 100,000
-inhabitants for the last 20 years, and renders the result as a Plotly bar
-chart with each bar annotated by rate and absolute count.
+the RNPDNO dataset; only paths, minor formatting and inline documentation were
+changed here. The script consumes the RNPDNO records and yearly populations,
+counts the people on record per 100,000 inhabitants for each of the last 20
+years, and renders the result as a Plotly bar chart with rate and absolute
+count on each bar. People since found are not in the file, so early and late
+years cannot be compared fairly.
 
 Data sources (verbatim from the original):
     Missing-persons data:
@@ -80,14 +81,12 @@ def main(state_id):
     Pipeline:
         1. Filter the population file to the requested state and aggregate
            to a yearly total.
-        2. Deduplicate the cases file to one row per victim (the source
-           data allows multiple report rows per victim).
+        2. Keep one row per VICTIM_ID (already true here).
         3. Filter cases to the requested state if state_id != 0.
         4. Parse DATE_OF_INCIDENCE and DATE_OF_REPORT, then use
            DATE_OF_INCIDENCE preferentially and fall back to DATE_OF_REPORT
-           when incidence is missing. This recovers most records that
-           would otherwise be dropped due to the 43%-missing
-           DATE_OF_INCIDENCE column.
+           when incidence is missing (4,894 people in the national chart).
+           Confidential records have neither date and drop out.
         5. Build a yearly count of cases, attach the matching population,
            compute the per-100k rate, and trim to the most recent 20 years.
         6. Render as a Plotly bar chart with a per-bar rate label and a
@@ -99,7 +98,7 @@ def main(state_id):
     pop = pop[pop["STATE_ID"] == state_id]
     pop = pop.groupby("YEAR").sum(numeric_only=True)
 
-    # 2. Cases: deduplicate to one row per victim.
+    # 2. Cases: one row per VICTIM_ID.
     df = pd.read_csv(r"F:\dsl_CLIMA\projects\submittable\missing persons\source\mexico_missing_persons\data.csv")
     df = df.groupby("VICTIM_ID").last()
 

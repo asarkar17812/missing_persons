@@ -4,9 +4,8 @@ Crosswalk-driven merge of NamUs cases and the county-year population panel.
 This is the final stage of the U.S. cleaning pipeline. It does three things:
 
     1. Loads the BLS QCEW County-MSA-CSA crosswalk in three historical
-       vintages (Dec. 2003, Feb. 2013, Jul. 2023) and applies the vintage
-       appropriate to each year so that historical CBSA boundaries are
-       respected per row.
+       vintages (Dec. 2003, Feb. 2013, Jul. 2023) and applies one to each
+       span of years, earlier than BLS does (see the split below).
     2. Merges every NamUs case row to the population frame on
        (Year, County_norm, State_norm), pulling in the County / MSA / CSA /
        State populations the row needs for downstream scaling regressions.
@@ -17,16 +16,12 @@ This is the final stage of the U.S. cleaning pipeline. It does three things:
 
 A few details that aren't obvious from the code alone:
 
-    - "Bad counties" (rows whose County field is MISSING / UNKNOWN /
-      CENSORED) fall through a fallback path that tries to recover an MSA
-      from the city -> MSA-title match. If the recovered MSA contains
-      exactly one county, we backfill that county too. This is the only
-      place in the pipeline where city information is used for spatial
-      reconciliation rather than display.
+    - `merge_cases_with_crosswalk`, which tries to recover an MSA from the
+      city when the county is missing, is never called. namus_cleaning.py
+      has already dropped those rows.
     - CBSA Type and CSA Type get extracted from the title strings via a
       regex on the last whitespace-delimited word (e.g. "Boston-Cambridge-
-      Newton, MA-NH Metropolitan Statistical Area" -> "Area"). They get
-      cleaned up to {MSA, MicroSA, CSA} by downstream visualization code.
+      Newton, MA-NH MSA" -> "MSA").
 
 Run as:
     python scripts/us/data/cleaning/crosswalk_cleaning.py
@@ -82,9 +77,8 @@ def merge_pop_with_crosswalk(df_subset, cw, bad_values={'MISSING', 'UNKNOWN', 'C
 
     Joins by the 5-digit County FIPS (the crosswalk's `County Code`) so
     every county-year row inherits its parent MSA Code, CSA Code, and the
-    associated title strings. The `bad_values` mask is currently unused
-    here (population rows always have a usable county) but is left in for
-    symmetry with `merge_cases_with_crosswalk` below.
+    associated title strings. The mask drops the 24 population rows that
+    have no county name (two retired Alaska codes).
     """
     df = df_subset.copy()
 
@@ -113,8 +107,7 @@ def merge_pop_with_crosswalk(df_subset, cw, bad_values={'MISSING', 'UNKNOWN', 'C
     }
     cw['State_full'] = cw['State_abbr'].map(us_state_abbrev)
 
-    # Population rows always have a usable County, but we apply the mask
-    # anyway so the function signature matches the cases version.
+    # Drop the population rows without a county name.
     good_mask = df['County'].notna() & (~df['County'].isin(bad_values))
     df_good = df[good_mask].copy()
 
@@ -129,7 +122,7 @@ def merge_pop_with_crosswalk(df_subset, cw, bad_values={'MISSING', 'UNKNOWN', 'C
 
 
 def merge_cases_with_crosswalk(df_subset, cw, bad_values={'MISSING', 'UNKNOWN', 'CENSORED'}):
-    """Attach CBSA/CSA codes to a NamUs-cases subframe.
+    """Attach CBSA/CSA codes to a NamUs-cases subframe. Never called.
 
     Two-stage merge:
       - Rows with a usable County are joined on the 5-digit FIPS.
@@ -243,9 +236,8 @@ def simplify_titles(df):
     """Extract CBSA Type / CSA Type and strip the trailing state suffix.
 
     The MSA/CSA Title fields ship as e.g. "Boston-Cambridge-Newton, MA-NH
-    Metropolitan Statistical Area". We pull off the last whitespace word
-    (the *Type*) into its own column and shorten the title to the
-    leading place-name part.
+    MSA". We pull off the last whitespace word (the *Type*) into its own
+    column and shorten the title to the leading place-name part.
     """
     if 'MSA Title' in df.columns:
         df['CBSA Type'] = df['MSA Title'].astype(str).str.extract(r'(\w+)$')[0].replace('nan', np.nan)
@@ -267,9 +259,8 @@ df_population['State_norm'] = df_population['State'].str.upper().str.strip()
 df_namus['Year'] = df_namus['Year'].astype(int)
 df_population['Year'] = df_population['Year'].astype(int)
 
-# Deduplicate the population frame: occasionally SEER + Census produce two
-# rows for the same (Year, State, County) under slightly different FIPS
-# spellings. We keep one to avoid row-multiplication in the merge.
+# Keep one row per (Year, State, County) to avoid row-multiplication in the
+# merge. The current table has no duplicates, so this drops nothing.
 df_population = df_population.drop_duplicates(subset=['Year', 'State_norm', 'County_norm'])
 
 # ---------------------------------------------------------------------------
@@ -280,9 +271,10 @@ cw_2013 = clean_crosswalk(pd.read_excel(crosswalk_file, sheet_name='Feb. 2013 Cr
 cw_2023 = clean_crosswalk(pd.read_excel(crosswalk_file, sheet_name='Jul. 2023 Crosswalk', dtype=str))
 
 # ---------------------------------------------------------------------------
-# Split the population frame into three slabs and apply the crosswalk
-# vintage appropriate to each. This is what makes the per-year CBSA / CSA
-# aggregates historically faithful.
+# Split the population frame into three slabs and apply one crosswalk vintage
+# to each. The BLS workbook assigns them later: Dec. 2003 to 1990-2012, Feb.
+# 2013 to 2013-2023, and Jul. 2023 from 2024 on. One result is that no
+# Connecticut county has a CBSA or CSA from 2013 to 2022.
 # ---------------------------------------------------------------------------
 df_population['County'] = df_population['name'].copy()
 df_pop_2003 = df_population[df_population['Year'] <= 2003]

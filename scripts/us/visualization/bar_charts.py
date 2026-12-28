@@ -3,8 +3,8 @@ Ethnicity distribution bar chart for NamUs cases (2010-2024).
 
 Builds a horizontal bar chart of the cumulative ethnicity breakdown of NamUs
 missing-persons cases over the 2010-2024 window. Categories that hold less
-than 3% of total cases get rolled up into an "Other" bucket so the long tail
-of rarely-reported labels doesn't dominate the y-axis. Each bar is annotated
+than 3% of total cases get rolled up into an "Other" bucket, which hides
+American Indian / Alaska Native (2.7%) and Asian (2.2%). Each bar is annotated
 with the percent share and the raw count.
 
 Output: plots/demographics/[2010-2024]/[2010-2024]_mp_ethnicity_bar.png
@@ -35,8 +35,7 @@ df_namus = df_namus[
 df_namus['Sex'] = df_namus['Sex'].astype(str).str.strip().str.capitalize()
 df_namus['Ethnicity'] = df_namus['Ethnicity'].astype(str).str.strip()
 
-# Drop rows missing either field -- we report the conditional distribution
-# over records with usable demographics.
+# This drops nothing, since every record has both fields.
 df_namus = df_namus.dropna(subset=['Sex', 'Ethnicity'])
 
 

@@ -1,17 +1,15 @@
 """
 Mexican state-level population panel construction.
 
-Parses the INEGI Población projection file (a CSV with embedded header
-lines, footer text, Latin-1 encoding, and broken accent characters) into a
-tidy state x age-group panel.
+Parses INEGI's 2020 census population by state (a CSV with embedded header
+lines, footer text and Latin-1 encoding) into a tidy state x age-group panel.
 
 Output: export/poblacion.csv
 
 Why this file is so fiddly: INEGI's exported CSV is a human-readable
-spreadsheet dump, not a machine-readable one. The first ~10 lines are
-multi-row column headers, the last ~3 lines are a "FUENTE: ..." source
-attribution footer, and the file is encoded in Latin-1 with the Spanish n-tilde
-mangled to a U+FFFD replacement character ("?"). We scan the file with
+spreadsheet dump, not a machine-readable one. A title and blank lines come
+before the column headers, the last lines are a "FUENTE: ..." source
+attribution footer, and the file is encoded in Latin-1. We scan the file with
 plain text parsing, locate the real header row by string-matching, splice
 out only the data section, and feed that into pandas.
 
@@ -89,9 +87,8 @@ df = df.rename(columns={
 })
 
 # ---------------------------------------------------------------------------
-# Clean up the column headers. INEGI's Latin-1 export mangles the n-tilde
-# ('ñ') to U+FFFD ('?'), so "años" comes out as "a?os". Fix the substitution
-# explicitly so downstream code can rely on the standard spelling.
+# Clean up the column headers. Only the strip matters: read as Latin-1, this
+# file has no "?" in it, so the two replacements change nothing.
 # ---------------------------------------------------------------------------
 df.columns = (
     df.columns

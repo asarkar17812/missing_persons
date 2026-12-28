@@ -2,15 +2,14 @@
 Sex distribution pie chart for NamUs cases (2010-2024).
 
 Builds a pie chart of the cumulative sex breakdown of NamUs missing-persons
-cases over the 2010-2024 window, conditional on a usable Sex field.
+cases over the 2010-2024 window.
 
 Two caveats worth keeping in mind when interpreting the output:
     1. NamUs records sex as reported by the agency filing the case, so the
        field is binary in the data even though the underlying population
        obviously isn't.
-    2. Rows whose Sex tokenized to MISSING / UNKNOWN / CENSORED are dropped
-       *before* computing percentages, so the chart shows the conditional
-       distribution among usable records, not the raw distribution.
+    2. Every record has a Sex, so nothing is left out. A MISSING / UNKNOWN /
+       CENSORED token would not be dropped but drawn as a slice of its own.
 
 Output: plots/demographics/[2010-2024]/[2010-2024]_mp_sex_distribution.png
 
@@ -36,7 +35,7 @@ df_namus = df_namus[
     (df_namus['DisappearanceDate'] < pd.to_datetime('2025-01-01'))
 ]
 
-# Normalize Sex/Ethnicity formatting and drop rows missing either field.
+# Normalize Sex/Ethnicity formatting. The dropna below drops nothing.
 df_namus['Sex'] = df_namus['Sex'].astype(str).str.strip().str.capitalize()
 df_namus['Ethnicity'] = df_namus['Ethnicity'].astype(str).str.strip()
 

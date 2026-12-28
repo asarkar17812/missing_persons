@@ -2,10 +2,11 @@
 Cumulative scaling regression for U.S. NamUs cases vs. population.
 
 Fits the log-log regression  log10(cases_u) = gamma + beta * log10(pop_u)
-at six aggregation levels simultaneously -- States, Counties, CSAs, all CBSAs,
-MSAs only, and MicroSAs only -- using cumulative case counts and end-of-window
-populations over 1969-2024. Produces a single six-panel figure where each
-panel shows:
+at six aggregation levels -- States, Counties, CSAs, all CBSAs, MSAs only, and
+MicroSAs only -- using cumulative case counts over 1969-2024. Places with no
+cases are missing (1,000 of 3,158 counties), which makes the county beta too
+low. regressions_all_places.py keeps them, and its results replace these. Each
+of six panels shows:
 
     - the scatter of (log pop, log cases) for the level
     - the OLS regression line and 95% confidence band
@@ -44,8 +45,8 @@ df_primary = df_primary[
 
 # ---------------------------------------------------------------------------
 # Build the cumulative (cases, population) pair at each aggregation level.
-# We use the *last* observed population for each unit because the scaling
-# regression is cumulative-cases vs. end-of-window-population.
+# 'last' takes the population listed with the highest case number, not
+# the latest date.
 # ---------------------------------------------------------------------------
 df_counties = df_primary.groupby('FIPS').agg(
     Case_Count=('CaseID', 'count'),
@@ -75,8 +76,8 @@ df_state = df_primary.groupby('State').agg(
 
 
 # ---------------------------------------------------------------------------
-# Drop zero-population and zero-case rows (would log to -inf), then take
-# log10 of both axes. The .dropna() catches NaNs introduced by the merge.
+# Take log10 of both axes. The filters guard against -inf and NaN but find
+# nothing to drop.
 # ---------------------------------------------------------------------------
 df_state = df_state[(df_state['Case_Count'] > 0) & (df_state['State_pop'] > 0)].dropna()
 df_state['log_cases'] = np.log10(df_state['Case_Count'])
@@ -107,8 +108,7 @@ datasets = {
 }
 
 # ---------------------------------------------------------------------------
-# Plot setup -- six panels in a 2x3 grid, sharing the y-axis so that beta
-# differences are visually comparable across panels.
+# Plot setup -- six panels in a 2x3 grid, sharing only the y-axis.
 # ---------------------------------------------------------------------------
 fig, axes = plt.subplots(2, 3, figsize=(24, 8), sharey=True)
 axes = axes.flatten()

@@ -4,17 +4,17 @@ Temporal scaling regression for U.S. NamUs cases vs. state population.
 For each year t from 1969 to 2024, fits a log-log regression
     log10(cases_t) = gamma_t + beta_t * log10(pop_t)
 using only the cases that occurred in that year, and tracks how the exponent
-beta(t) evolves over time. Three figures are produced:
+beta(t) evolves over time. Four figures are produced:
 
     plots/regressions/temporal/states/[1969-2024]cumulative_cases.png
-        Cumulative monthly NamUs cases from 1969 onward. The slope is the
-        running reporting rate; visible kinks usually correspond to NamUs
-        intake-policy shifts rather than real disappearance-rate changes.
+        Cumulative monthly NamUs cases from 1969 onward, by month of
+        disappearance, not of report. The repository's copy is in
+        counties/[1969-2024]/.
 
     plots/regressions/temporal/states/[1969-2024]_regression_ts_states_annual.png
-        beta(t) with 95% CI error bars. A flat curve means the geographic
-        distribution of NamUs reporting has reached a steady state; a
-        drifting curve means it hasn't.
+        beta(t) with 95% CI error bars. States with no cases are left out,
+        so beta can rise just because there are more cases (test 6 in
+        regressions_all_places.py).
 
     plots/regressions/temporal/states/[1969-2024]_regression_comparison_ts_states_annual.png
         Two scatter plots side by side: the worst-R-squared year and the
@@ -25,7 +25,7 @@ beta(t) evolves over time. Three figures are produced:
         R-squared(t) trace with the best and worst years highlighted.
 
 Cases prior to 1969 are not dropped -- they're carried as a "baseline" count
-that gets added to the cumulative effective total but doesn't enter any
+that gets added to the printed effective total but doesn't enter any curve or
 yearly regression.
 
 Run as:
@@ -40,9 +40,8 @@ import statsmodels.api as sm
 
 # ---------------------------------------------------------------------------
 # Load the merged case+population frame and parse dates.
-# Commented-out filters above the index assignment are kept for reference:
-# uncomment one to repeat the regression on MSAs / MicroSAs / CSAs instead
-# of States.
+# Commented-out filters are kept for reference: uncomment one to keep only
+# cases in MSAs / MicroSAs / CSAs, still grouped by state.
 # ---------------------------------------------------------------------------
 df_primary = pd.read_csv(r'export/mp_term.csv')
 
@@ -57,8 +56,8 @@ print(df_primary.isna().sum())
 df_primary['Year'] = df_primary.index.year
 
 # ---------------------------------------------------------------------------
-# Baseline: count of pre-1969 cases. These get folded into the running
-# cumulative total but not into any yearly regression.
+# Baseline: count of pre-1969 cases. These get folded into the printed
+# running total but not into any yearly regression.
 # ---------------------------------------------------------------------------
 baseline_cases = df_primary[df_primary['Year'] < 1969].shape[0]
 print(f"\nBaseline cases prior to 1969: {baseline_cases}")
@@ -85,6 +84,7 @@ plt.xlabel('Year', fontsize=20)
 plt.ylabel('Cumulative NamUS Missing Persons Cases', fontsize=28)
 plt.grid(False)
 plt.xticks(ticks=january_points.index, labels=[d.strftime('%Y') for d in january_points.index], fontsize=14, rotation=60)
+# One mark is 11969, not 12000.
 y_ticks = [0, 2000, 4000, 6000, 8000, 10000, 11969, 14000, 16000, 18000, 20000, 22000, 24000]
 plt.yticks(y_ticks, fontsize=14)
 plt.ylim(y_ticks[0] + .5)
@@ -97,8 +97,8 @@ plt.show()
 # Per-year state-level regression loop.
 # We fit a fresh OLS in log space for each year t using only cases that
 # occurred in year t, then store beta(t), its 95% CI, gamma(t), R-squared(t),
-# total population that year, total cases that year, and the running
-# effective total of all cases observed so far.
+# total population of the states fitted, total cases that year, and the
+# running effective total of all cases observed so far.
 # ---------------------------------------------------------------------------
 df = df_primary.copy()
 years = list(range(1969, 2025))
@@ -226,7 +226,8 @@ def plot_regression_scatter(ax, year, df, title_prefix=''):
     Used to show what tight vs. loose annual fits actually look like. Pulls
     cases that occurred in `year`, aggregates them to (State, State_pop) ->
     case count, log-transforms both axes, fits OLS, and renders the
-    regression line plus a 95% CI band.
+    regression line plus a band that varies only the slope, which is wider
+    than the line's 95% CI.
 
     Falls back to a "Not enough data" title if fewer than two states have
     cases in `year` (the regression would be undefined).
@@ -283,9 +284,8 @@ plt.show()
 def plot_r2_timeseries(years, r2_values):
     """Plot the R-squared(t) curve with the best and worst years highlighted.
 
-    Complement to the beta(t) plot above -- a low R-squared in a year
-    typically indicates that a small number of high-leverage states
-    (California, Texas, Florida) are dominating that year's fit.
+    Complement to the beta(t) plot above -- a low R-squared means the
+    states lie far from that year's line.
     """
     r2_array = np.array(r2_values)
     plt.figure(figsize=(14, 6))

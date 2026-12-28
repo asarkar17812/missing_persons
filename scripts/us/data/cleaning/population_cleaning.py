@@ -2,24 +2,22 @@
 U.S. county-year population panel construction.
 
 Builds export/population.csv, a tidy (FIPS, Year, Population, name, state,
-source) panel covering every U.S. county from 1969 through 2024. The panel
-draws on three sources, stitched together in priority order:
+source) panel of U.S. counties from 1969 through 2024. Some counties are
+missing from the early years (see Step 3). The panel draws on three sources,
+stitched together in priority order:
 
-    1. SEER age-adjusted historical county population estimates (1969-2022).
-       This is the spine of the panel. We use SEER rather than the raw Census
-       because it provides a consistent county-year format with stable FIPS
-       semantics over the full window.
+    1. SEER historical county population estimates (1969-2022). This is the
+       spine of the panel. We use SEER rather than the raw Census because it
+       provides a consistent county-year format over the full window.
     2. Census Bureau county population estimates (2023, 2024). Used to extend
        the SEER panel forward to the most recent vintage.
-    3. NHGIS historical county shapefiles (1900-2024) used as a *fallback*
-       for unresolved FIPS codes. SEER occasionally carries legacy FIPS that
-       no longer exist in the modern Census `cencounts` table; for those we
-       walk backward through the shapefiles 2024 -> 1900 and pick up the
-       county name from whichever vintage first matches.
+    3. County shapefiles (1900-2024) used as a *fallback* for FIPS codes that
+       are newer than the `cencounts` table. Only the 2024 Census file ever
+       gives a name. The older ones, from NHGIS, add nothing.
 
 The output also carries a `source` column noting where each row's county name
 came from ("table" for the NBER cencounts table or "shapefile_YYYY" for the
-NHGIS fallback) so downstream consumers can audit the provenance.
+fallback) so downstream consumers can audit the provenance.
 
 Run as:
     python scripts/us/data/cleaning/population_cleaning.py
@@ -90,7 +88,7 @@ df_population = pd.read_csv(
     dtype={'Year': int, 'FIPS': str}
 )
 
-# NBER's cencounts: a (fips, name) lookup table covering modern county codes.
+# NBER's cencounts: a (fips, name) lookup table from the 1900-1990 censuses.
 # Used as the primary source for the human-readable county name.
 df_cencount = pd.read_csv(
     r'F:\dsl_CLIMA\projects\submittable\missing persons\source\NBER County Population Estimates\cencounts.csv',
@@ -137,9 +135,11 @@ df_population = pd.concat([df_population, df_2023, df_2024], ignore_index=True)
 
 # ============================================================
 # STEP 3: Normalize FIPS.
-# Strip any rows matching the pattern ^\d{2}9\d{2}$ -- those are SEER's
-# state-pooled "registry" pseudo-FIPS (e.g. 06900 = California aggregate),
-# not real counties. Leaving them in would double-count population.
+# Strip any rows matching the pattern ^\d{2}9\d{2}$ -- those are counties that
+# SEER lists only as a group in some years (e.g. 36910 = New York City). They
+# are not duplicates: no other row holds these people. Removing them leaves
+# out Alaska before 1990, Hawaii before 2000, New York City before 1980 and
+# a few places in Arizona, Colorado, New Mexico and Virginia.
 # ============================================================
 
 df_population['FIPS'] = df_population['FIPS'].astype(str).str.zfill(5)
@@ -152,14 +152,13 @@ df_cencount['fips'] = df_cencount['fips'].astype(str).str.zfill(5)
 # ============================================================
 # STEP 4: Apply FIPS corrections to df_cencount.
 #
-# Why we re-map cencounts rather than SEER: SEER's panel uses the pre-1997
-# Dade County FIPS (12025). cencounts uses the post-1997 Miami-Dade code
-# (12086). We map cencounts to SEER's spelling so the merge in Step 5 finds
-# a match. The SEER side keeps its historical FIPS continuity.
+# cencounts uses the old Dade County FIPS (12025). SEER uses the newer
+# Miami-Dade code (12086) for every year. We map cencounts to SEER's code so
+# the merge in Step 5 finds a match.
 # ============================================================
 
 fips_corrections = {
-    '12025': '12086',  # Miami-Dade -> Dade
+    '12025': '12086',  # Dade -> Miami-Dade
 }
 
 df_cencount['fips_corrected'] = df_cencount['fips'].replace(fips_corrections)
@@ -167,8 +166,8 @@ df_cencount['fips_corrected'] = df_cencount['fips'].replace(fips_corrections)
 # ============================================================
 # STEP 5: Authoritative name lookup (table-first).
 # Left-join on cencounts to pick up the human-readable name for every FIPS
-# that exists in the modern table. Rows that don't match here will be filled
-# in by the shapefile fallback in Step 6.
+# that exists in the table. Rows that don't match here go to the shapefile
+# fallback in Step 6.
 # ============================================================
 
 df_merged = df_population.merge(
@@ -185,11 +184,10 @@ df_merged['source'] = np.where(df_merged['name'].notna(), 'table', None)
 # ============================================================
 # STEP 6: Shapefile fallback for FIPS the table can't resolve.
 #
-# Some SEER FIPS are legacy codes that have been retired from modern Census
-# tables. For those we walk backward through NHGIS historical shapefiles
-# (2024 -> 1900) and grab the county name from whichever vintage first
-# matches. This way a retired FIPS gets the historically-correct name
-# instead of being silently dropped.
+# We walk backward through the shapefiles (2024 -> 1900) and take the name
+# from whichever first matches, which is always 2024. Two retired Alaska
+# codes (24 rows) stay nameless. build_fips_map raises an error on the files
+# from 2010 and before, so this step stops there.
 # ============================================================
 
 df_nan = df_merged[df_merged['name'].isna()].copy()
@@ -198,9 +196,9 @@ df_nan['source'] = None
 
 
 def build_fips_map(gdf):
-    """Build a {FIPS: county_name} dict from a NHGIS shapefile.
+    """Build a {FIPS: county_name} dict from a county shapefile.
 
-    NHGIS files use different column conventions across vintages; this helper
+    The files use different column conventions across vintages; this helper
     tries the variants in order (GEOID, then STATEFP+COUNTYFP, then
     CNTY_FIPS) and pulls the name from whichever name-column exists
     (NAMELSAD, NAME, COUNTYNAME). Raises if neither side is recognizable.
@@ -244,8 +242,8 @@ county_shape_files = {
     1910: r'F:\dsl_CLIMA\projects\Missing Persons Project\shape files\1910\US_county_1910_conflated.shp',
     1900: r'F:\dsl_CLIMA\projects\Missing Persons Project\shape files\1900\US_county_1900_conflated.shp'
 }
-# Sub-county subdivisions (minor civil divisions / townships) — used for
-# states like New England where the modern county isn't the right unit.
+# Sub-county subdivisions (minor civil divisions / townships). These never
+# match: their codes have 10 digits and we look up 5.
 subdivision_shape_files = {
     2023: r'F:\dsl_CLIMA\projects\Missing Persons Project\shape files\2023\subdivisions\US_cty_sub_2023.shp',
     2022: r'F:\dsl_CLIMA\projects\Missing Persons Project\shape files\2022\subdivisons\US_cty_sub_2022.shp',
@@ -286,7 +284,7 @@ df_merged.update(df_nan[['FIPS', 'name', 'source']])
 # ============================================================
 # Derive a State column from FIPS prefix.
 # We first try to extract a leading "XX " state-abbreviation prefix from the
-# name (some shapefile vintages include this), but the authoritative source
+# name (the cencounts table includes this), but the authoritative source
 # is the first two FIPS digits mapped via state_fips_to_abbr below.
 # ============================================================
 
@@ -324,8 +322,8 @@ df_merged = df_merged.drop(columns=['state_abbr'])
 # Strip the leading "XX " from county names if present.
 df_merged['name'] = df_merged['name'].str.replace(r'^[A-Z]{2}\s+', '', regex=True)
 
-# Manual name corrections to reconcile spelling differences between the SEER
-# vintage and the BLS crosswalk that consumes this file in the next step.
+# Manual name corrections to reconcile spelling differences between cencounts
+# and the NamUs cases, which the next step joins to this file by name.
 df_merged.loc[(df_merged['name'] == 'Dade County') & (df_merged['State'] == 'Florida'), 'name'] = 'Miami-Dade County'
 df_merged.loc[(df_merged['name'] == 'La Salle County') & (df_merged['State'] == 'Illinois'), 'name'] = 'Lasalle County'
 df_merged.loc[(df_merged['name'] == 'DeBaca County') & (df_merged['State'] == 'New Mexico'), 'name'] = 'De Baca County'

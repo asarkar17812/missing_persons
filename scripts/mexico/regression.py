@@ -1,9 +1,9 @@
 """
-Cumulative state-level scaling regression for Mexico (INEGI).
+Cumulative state-level scaling regression for Mexico (RNPDNO).
 
 Fits the log-log regression  log10(cases_s) = gamma + beta * log10(pop_s)
-across the 32 Mexican states (31 states + CDMX), using cumulative INEGI
-case counts and 2025-projected state populations.
+across the 32 Mexican states (31 states + CDMX), using cumulative RNPDNO
+records and INEGI's 2020 census populations.
 
 The output is the Mexico-side analog of the U.S. State panel in
 scripts/us/visualization/regressions.py. Same axes, same fit method, same
@@ -29,14 +29,12 @@ import statsmodels.api as sm
 
 
 # ---------------------------------------------------------------------------
-# Load the raw INEGI case dump and the cleaned population panel.
+# Load the raw RNPDNO records and the 2020 census populations.
 # ---------------------------------------------------------------------------
 df_inegi = pd.read_csv('/Users/ayushsarkar/missing_persons/missing_persons/source/mexico_missing_persons/data.csv', dtype=str)
 df_poblacion = pd.read_csv('/Users/ayushsarkar/missing_persons/missing_persons/export/poblacion.csv', dtype=str)
 
-# Aggregate cases to per-state totals. We count VICTIM_ID rows rather than
-# distinct victims; the raw INEGI file already deduplicates on victim where
-# necessary.
+# Aggregate cases to per-state totals. Each VICTIM_ID is in the file once.
 df_inegi = df_inegi.groupby(['STATE_ID']).agg(
     Case_Count=('VICTIM_ID', 'count')
 ).sort_values('STATE_ID')
@@ -75,7 +73,8 @@ df = df_scaling.copy()
 df['State_pop'] = pd.to_numeric(df['State_pop'], errors='coerce')
 df['Case_Count'] = pd.to_numeric(df['Case_Count'], errors='coerce')
 
-# Drop NaN and zero rows -- log10 of zero is -inf and would break the fit.
+# Drop NaN and zero rows (log10 of zero is -inf). The 2,936 records with no
+# state go here too.
 df = df.dropna(subset=['State_pop', 'Case_Count'])
 df = df[(df['State_pop'] > 0) & (df['Case_Count'] > 0)]
 
@@ -111,7 +110,7 @@ median_log_pop = df['log_pop'].median()
 median_log_cases = df['log_cases'].median()
 
 # ---------------------------------------------------------------------------
-# Render the figure.
+# Render the figure. Its labels call the RNPDNO records INEGI's.
 # ---------------------------------------------------------------------------
 fig, ax = plt.subplots(figsize=(10, 8))
 

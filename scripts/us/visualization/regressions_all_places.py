@@ -11,9 +11,10 @@ This script fits the counts themselves, so a zero is an ordinary data point:
     E[cases_u] = exp(gamma) * coverage_u * pop_u ** beta
 beta means the same thing as in regressions.py. coverage_u allows for places
 that are listed for only part of the window: metro areas are created, retired
-and renumbered, so are a few counties, and the population panel starts in 1990
-for Alaska and 2000 for Hawaii. coverage is 1 for a place listed in every year.
-Two count models are fitted:
+and renumbered, so are a few counties, and the population panel has no rows for
+Alaska before 1990, New York City before 1980 or Hawaii before 2000. coverage is
+1 for a place listed in every year. 812 of 24,486 cases match no population and
+are left out. Two count models are fitted:
 
     - Poisson. Follows the total number of cases, so large places carry most of
       the weight.
@@ -23,13 +24,13 @@ Two count models are fitted:
 Both get robust (HC3) 95% intervals, which allow for more spread than the model
 expects and for a few very large places.
 
-Six things are printed, in this order:
+Six things are printed:
 
     1. beta at the six levels of regressions.py for three windows: the OLS fit
        as published, then both count models with every place kept.
     2. The two count models on counties again: with counties in the same state
        allowed to be related, without Alaska, and with 10,000 people or more.
-    3. A test of both methods on simulated counts whose true beta is 1.
+    3. A test of OLS and Poisson on simulated counts whose true beta is 1.
     4. Cases per 100,000 people by county size.
     5. beta year by year, averaged by decade, for all six levels, with the share
        of places that have no cases, and the national rate in a few years.
@@ -39,7 +40,7 @@ Output:
     plots/regressions/cumulative/[1969-2024]county_rates_by_size.png
     plots/regressions/temporal/counties/[1969-2024]/[1969-2024]_beta_all_places_counties_annual.png
 
-Run from the repository root (takes well under a minute):
+Run from the repository root:
     python scripts/us/visualization/regressions_all_places.py
 """
 
@@ -51,8 +52,7 @@ from scipy.optimize import minimize_scalar
 
 
 # ---------------------------------------------------------------------------
-# Load the cases and the population panel. For each year the panel lists every
-# place that existed, with or without cases, which is where the zeros come from.
+# Load the cases and the population panel, which also lists places without cases.
 # State names are upper case in one file only, so both are upper-cased.
 # ---------------------------------------------------------------------------
 df_cases = pd.read_csv(r'export/mp_term.csv', dtype={'FIPS': str}, low_memory=False)

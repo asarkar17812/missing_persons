@@ -3,10 +3,10 @@ NamUs Missing Persons API scraper.
 
 Pulls every public Missing Persons case from the NamUs API (one state at a time
 to avoid the per-call result cap) and writes the full set to a single JSON file
-under output/. Originally published by Night Owl Reconnaissance, a 501(c)(3)
-nonprofit focused on detection and investigation techniques for finding missing
-persons (https://github.com/NightOwlRecon); only minor formatting and inline
-documentation have been added here.
+under output/, which must exist first. Originally published by Night Owl
+Reconnaissance, a 501(c)(3) nonprofit focused on detection and investigation
+techniques for finding missing persons (https://github.com/NightOwlRecon); only
+minor formatting and inline documentation have been added here.
 
 How it works:
     1. Hit /api/CaseSets/NamUs/States to list all U.S. states/territories.
@@ -17,7 +17,7 @@ How it works:
        case per line (still a valid JSON array) for easy diffing.
 
 The case-fetch step retries with exponential backoff on transient failures and
-gives up at the 13th consecutive failure (~68 minutes of waiting). 404s are
+gives up at the 13th consecutive failure (~137 minutes of waiting). 404s are
 treated as "case was removed since the search ran" and skipped without retry.
 
 Run as:
@@ -46,9 +46,8 @@ def save_cases(cases):
     """Write the full list of cases to output/namus-YYYYMMDD.json.
 
     Format: one case per line, wrapped in a JSON array, so the file diffs
-    cleanly in git but still parses with `json.load`. (Avoids pulling in a
-    jsonlines dependency.) Cases are sorted by ID before writing to keep the
-    diff between snapshots stable.
+    cleanly in git but still parses with `json.load`. Cases are sorted by ID
+    before writing to keep the diff between snapshots stable.
     """
     date = datetime.datetime.now().strftime("%Y%m%d")
 
@@ -163,7 +162,7 @@ def main():
                     break
 
                 # Otherwise exponential backoff: 2, 4, 8, ..., capped at 13
-                # failures (about 68 minutes of waiting in total).
+                # failures (about 137 minutes of waiting).
                 failures += 1
                 if failures == 13:
                     print("Too many failures, exiting")

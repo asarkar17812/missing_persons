@@ -1,21 +1,18 @@
 """
-Demographic visualizations for the Mexico INEGI dataset.
+Demographic visualizations for Mexico's registry, the RNPDNO.
 
-Produces two figures from the raw INEGI cases dump:
+Produces two figures from the raw records (their names and titles say INEGI,
+which does not keep the registry):
 
     plots/mexico/INEGI_sex_pi_chart.png
-        Pie chart of the sex distribution. Unlike the U.S. version we
-        deliberately *do not* drop CONFIDENTIAL / MISSING rows, so the
-        chart honestly shows the censorship overlay instead of pretending
-        the conditional distribution among non-censored cases is the same
-        as the overall distribution.
+        Pie chart of the sex distribution. CONFIDENTIAL rows have their
+        own slice, and the 360 marked UNKNOWN are not in the chart.
 
     plots/mexico/INEGI_age_at_incidence_barChart.png
         Histogram of the subject's age at the moment of disappearance,
         computed as (DATE_OF_INCIDENCE - DATE_OF_BIRTH) / 365. Because
-        both date columns are sparse (59% and 43% missing respectively),
-        the usable sample is roughly ~47k records out of the 129,830
-        total.
+        both date columns are sparse (43% and 59% missing respectively),
+        the usable sample is 47,847 records out of the 129,830 total.
 
 Run as:
     python scripts/mexico/demographics.py
@@ -27,7 +24,7 @@ from datetime import datetime
 
 
 # ---------------------------------------------------------------------------
-# Load the raw INEGI cases dump and parse the two date columns we use.
+# Load the raw RNPDNO records and parse the two date columns we use.
 # ---------------------------------------------------------------------------
 df_inegi = pd.read_csv(r'F:\dsl_CLIMA\projects\submittable\missing persons\source\mexico_missing_persons\data.csv', dtype=str)
 
@@ -38,8 +35,8 @@ df_inegi["DATE_OF_INCIDENCE"] = pd.to_datetime(df_inegi["DATE_OF_INCIDENCE"], er
 # -----------------------
 # PIE CHART: sex
 # -----------------------
-# Normalize SEX values to upper-case and label NaN rows as 'MISSING' so
-# they appear as their own category instead of vanishing.
+# Normalize SEX values to upper-case and label NaN rows as 'MISSING'. This
+# file has no NaN rows; it marks them UNKNOWN.
 df_inegi["SEX_CLEAN"] = (
     df_inegi["SEX"]
     .fillna("MISSING")
@@ -50,7 +47,7 @@ sex_counts = df_inegi["SEX_CLEAN"].value_counts()
 
 # Enforce a fixed slice order so the visual ordering is consistent across
 # regenerations (otherwise pandas sorts by count, which flips when the
-# data refreshes).
+# data refreshes). UNKNOWN is not in the list, so those rows are left out.
 desired_order = ["MISSING", "CONFIDENTIAL", "MALE", "FEMALE"]
 sex_counts = sex_counts.reindex(
     [x for x in desired_order if x in sex_counts.index]

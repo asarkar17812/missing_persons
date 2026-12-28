@@ -2,11 +2,10 @@
 CBSA-type distribution bar chart for NamUs cases (1969-2024).
 
 Counts NamUs cases by CBSA type (MSA / MicroSA / None for counties not in
-any CBSA) and renders the breakdown as a vertical bar chart. The point is
-to sanity-check the case-mass distribution before partitioning the data
-into MSA-only and MicroSA-only scaling regressions -- if MicroSAs only
-carry ~10% of cases, a noisy MicroSA fit is partly a small-sample story
-rather than a real structural difference in how those areas scale.
+any CBSA) and renders the breakdown as a vertical bar chart. "None" also
+holds every Connecticut case from 2013 to 2022, because the crosswalk used
+for those years lacks the old counties. MicroSAs carry only ~11% of cases,
+so a noisy MicroSA-only regression is partly a small-sample story.
 
 Output: plots/type_distribution/[1969-2024]mp_type_distribution(cbsa).png
 

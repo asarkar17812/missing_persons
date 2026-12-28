@@ -1,26 +1,23 @@
 """
-Mexico INEGI diagnostic and choropleth visualizations.
+Diagnostics and choropleths for Mexico: RNPDNO records, INEGI populations.
 
 This script handles the Mexican-side equivalents of the U.S. data
 diagnostics and choropleths. Three things live here:
 
-    1. A helper (`print_unknown_confidential_counts`) that reports per-column
-       missingness rates for the INEGI dump. This is what motivates the
-       methodological choice to restrict Mexican analyses to cumulative
-       state-level aggregates only.
+    1. A helper (`print_unknown_confidential_counts`) that counts the word
+       CENSORED in each column. This file never uses that word, and the
+       helper is not called.
     2. A choropleth helper (`plot_valid_entries_choropleth_shp`) that maps
-       the number of *valid* INEGI entries per state, log-color-scaled.
-       Used as a sanity check that the missingness budget is roughly
-       spatially uniform rather than concentrated in a handful of states.
-    3. A choropleth helper (`plot_population_choropleth_shp`) for the
-       2025 INEGI state-population projections, same projection and
-       color scale as the case map. Holding the two maps side by side
-       shows where the case distribution departs from the population
-       distribution (i.e. which states sit above or below the scaling
-       regression line).
+       the number of filled cells per state, log-color-scaled. The example
+       call counts five columns, so a person can count five times, and
+       CONFIDENTIAL counts as filled. It cannot show how evenly records
+       are hidden: the share runs from 9% to 69% by state.
+    3. A choropleth helper (`plot_population_choropleth_shp`) for the state
+       populations of INEGI's 2020 census, in the same colors but with
+       its own range.
 
-The plotting functions are gated behind `if False:`-style call sites at
-the bottom; uncomment whichever one you want to render.
+The calls to both are commented out; uncomment whichever one you want
+to render.
 
 Run as:
     python scripts/mexico/inegi.py
@@ -45,9 +42,9 @@ def normalize_state_name(s):
     Removes accents (NFKD decomposition + ASCII filter), upper-cases the
     result, strips punctuation, and applies a small dictionary of canonical
     aliases (e.g. "Veracruz de Ignacio de la Llave" -> "VERACRUZ", "Ciudad
-    de Mexico" / "Distrito Federal" -> "CDMX") so that the INEGI cases
-    file, the population file, and the OSM shapefile all line up on the
-    same state names when we join them.
+    de Mexico" / "Distrito Federal" -> "CDMX") so that the RNPDNO file,
+    the population file, and the OSM shapefile all line up on the same
+    state names when we join them.
     """
     if pd.isna(s):
         return s
@@ -79,7 +76,7 @@ def normalize_state_name(s):
 
 
 # ---------------------------------------------------------------------------
-# Load the INEGI cases dump and the cleaned population panel.
+# Load the RNPDNO records and the 2020 census populations.
 # ---------------------------------------------------------------------------
 df_inegi = pd.read_csv(r'/Users/ayushsarkar/missing_persons/missing_persons/source/mexico_missing_persons/data.csv', dtype=str)
 df_poblacion = pd.read_csv(r'/Users/ayushsarkar/missing_persons/missing_persons/export/poblacion.csv', dtype=str)
@@ -88,8 +85,7 @@ df_poblacion = pd.read_csv(r'/Users/ayushsarkar/missing_persons/missing_persons/
 def print_unknown_confidential_counts(df):
     """Print per-column counts of 'CENSORED' tokens.
 
-    The intended audience is the methodology section -- this is the
-    diagnostic that quantifies how much of each INEGI column is unusable.
+    This file writes CONFIDENTIAL and UNKNOWN instead, so every count is 0.
     """
     for col in df.columns:
         count = df[col].isin(['CENSORED']).sum()
@@ -100,7 +96,7 @@ def print_unknown_confidential_counts(df):
 
 # Diagnostic subset used during development: records whose origin agency
 # appears exactly once in the dataset *and* whose municipality is unknown.
-# These are the long-tail edge cases the cleaning pipeline has to handle.
+# No record in this file meets both conditions, so the subset is empty.
 df_filtered = df_inegi[
     (df_inegi['ORIGIN_AGENCY'].map(df_inegi['ORIGIN_AGENCY'].value_counts()) == 1) &
     (df_inegi['MUNICIPALITY'] == "UNKNOWN")
@@ -109,7 +105,8 @@ df_filtered = df_inegi[
 print(df_inegi['ORIGIN_AGENCY'])
 
 
-# Per-column missingness rates from a representative July 2025 INEGI dump.
+# Per-column missingness rates from the July 2025 RNPDNO file. MISSING in
+# VICTIM_STATUS is a person's status and not a gap.
 # Combined (Confidential + Unknown):
 # VICTIM_ID: 0.00%
 # ORIGIN_AGENCY: 0.00%
@@ -117,7 +114,7 @@ print(df_inegi['ORIGIN_AGENCY'])
 # SEX: 37.05%
 # DATE_OF_INCIDENCE: 43.13%
 # DATE_OF_REPORT: 41.52%
-# VICTIM_STATUS: 96.13%
+# VICTIM_STATUS: 36.78%
 # STATE_ID: 0.00%
 # STATE: 2.26%
 # MUNICIPALITY_ID: 0.00%
@@ -150,16 +147,14 @@ def plot_valid_entries_choropleth_shp(
     shapefile_path=None,
     shapefile_state_col='name'
 ):
-    """Render a Mexican-states choropleth of valid (non-missing) INEGI entries.
+    """Render a Mexican-states choropleth of valid (non-missing) cells.
 
     For each state, counts the number of non-missing values across
-    `columns_to_check`. `special_values` is the list of tokens that count
-    as "missing" (default: UNKNOWN + CONFIDENTIAL). Output is log-color-
-    scaled because the count distribution is heavy-tailed -- a handful of
-    large states dominate.
-
-    Parameters mirror the U.S. choropleth helper so the two pipelines have
-    a consistent interface.
+    `columns_to_check`, so a person counts once per filled column. The title
+    and label call these cells cases. `special_values` is the list of tokens
+    that count as "missing" (default: UNKNOWN + CONFIDENTIAL; the example
+    call passes only UNKNOWN). Output is log-color-scaled because the largest
+    count is over 100 times the smallest.
     """
     if shapefile_path is None:
         raise ValueError("Please provide the path to a .shp file.")
@@ -187,12 +182,12 @@ def plot_valid_entries_choropleth_shp(
 
     merged = gdf.merge(valid_counts, left_on=shapefile_state_col, right_on=state_col, how='left')
 
-    # Replace zeros and NaNs with the smallest positive count so the log
-    # color scale doesn't blow up.
+    # Replace NaNs with the smallest positive count so the log color scale
+    # doesn't blow up.
     min_valid = merged['valid_count'][merged['valid_count'] > 0].min()
     merged['valid_count'] = merged['valid_count'].fillna(min_valid)
 
-    # Pre-compute colorbar tick positions (powers of 10 spanning the data).
+    # Colorbar range from the data; the labeled ticks are fixed at 10^3, 10^4.
     vmin = min_valid
     vmax = merged['valid_count'].max()
     min_exp = int(np.floor(np.log10(vmin)))
@@ -259,10 +254,11 @@ def plot_population_choropleth_shp(
 ):
     """Render a Mexican-states choropleth of state populations.
 
-    Same projection and color scale as the cases choropleth above, so the
-    two maps can be visually compared. Use `log_scale=False` for a linear
-    color ramp; default is log because Mexican state populations span ~3
-    orders of magnitude (Colima ~750k, Estado de Mexico ~17M).
+    The title and label say 2025, but the populations are from the 2020
+    census. Same projection and colors as the map above, with a different
+    range. Use `log_scale=False` for a linear color ramp; default is log
+    because the largest state has about 23 times the people of the smallest
+    (Colima ~730k, Estado de Mexico ~17M).
     """
     if shapefile_path is None:
         raise ValueError("Please provide the path to a .shp file.")

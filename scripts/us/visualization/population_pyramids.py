@@ -7,25 +7,23 @@ cases over 1969-2024, with male on the left and female on the right.
 Two non-obvious details:
 
     1. The pyramid is over the subject's *current* age, not their age at
-       disappearance. A person who disappeared at 25 in 1990 and is still
-       missing today shows up in the 55-59 bin. This is why the cumulative
-       pyramid has a substantial middle-aged and older population that
-       wouldn't appear if we aggregated by age-at-incidence.
+       disappearance. A person who disappeared at 25 in 1990 is about 60 in
+       this list, of July 17, 2025. This is why the cumulative pyramid looks
+       much older than it would by age-at-incidence.
 
-    2. NamUs reports CurrentMinAge and CurrentMaxAge rather than a single
-       age, since for unsolved cases the subject's current age is an
-       interval. To preserve that uncertainty we expand each record into
-       every age bin that overlaps [CurrentMinAge, CurrentMaxAge]. This
-       overcounts slightly (a 22-26-year-old contributes to both the
-       22-24 and 25-29 bins) but it's the only way to keep the interval
-       information without dropping records.
+    2. NamUs reports CurrentMinAge and CurrentMaxAge, which are the same for
+       99% of these records. For the rest we expand each record into every
+       age bin that overlaps [CurrentMinAge, CurrentMaxAge]. This overcounts
+       slightly (a 22-26-year-old contributes to both the 22-24 and 25-29
+       bins) but keeps the interval.
 
-The age bins are non-uniform on purpose -- they mirror standard Census
-age-group cuts in the low and high tails so the pyramid can be visually
-compared against published Census pyramids without rebinning.
+The age bins are not all five years wide, so the bars for 15 to 24 and 60 to
+69 look short next to the others and cannot be compared with them.
 
 Output: plots/regressions/demographics/population_pyramids/
             [1969-2024]mp_pop_pyramid.png
+        This folder does not exist, so make it first. The published figure is
+        in plots/population_pyramids/.
 
 Run as:
     python scripts/us/visualization/population_pyramids.py
@@ -51,9 +49,7 @@ df_namus = df_namus[
     (df_namus['DisappearanceDate'] < pd.to_datetime('2025-01-01'))
 ]
 
-# Keep only rows with usable age + sex (CurrentMinAge / CurrentMaxAge are
-# numeric, but pandas leaves them as object dtype after the merge -- we
-# rely on direct comparison below rather than coercing).
+# Keep only rows with usable age + sex, which is all of them.
 df_plot = df_namus.dropna(subset=['CurrentMinAge', 'CurrentMaxAge', 'Sex']).copy()
 df_plot['Sex'] = df_plot['Sex'].str.capitalize()
 
@@ -62,8 +58,7 @@ df_plot['Sex'] = df_plot['Sex'].str.capitalize()
 n_cases = df_plot.shape[0]
 
 # ---------------------------------------------------------------------------
-# Census-style age bins. Non-uniform on purpose -- finer cuts in the youth
-# and senior tails match published Census pyramids without rebinning.
+# Age bins with finer cuts in the youth and senior tails.
 # ---------------------------------------------------------------------------
 age_bins = [
     (0, 4), (5, 9), (10, 14), (15, 17), (18, 19), (20, 20), (21, 21),

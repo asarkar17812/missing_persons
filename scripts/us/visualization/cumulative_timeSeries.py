@@ -1,11 +1,10 @@
 """
-Monthly cumulative-cases time series for NamUs (2000-2024).
+Monthly time series of NamUs cases, all years.
 
 Resamples the NamUs case frame to monthly counts and plots the resulting
-curve. The slope of this curve is effectively the monthly reporting rate;
-visible kinks in the curve usually correspond to NamUs intake-policy
-changes or new state-level participation rather than real shifts in
-underlying disappearance rates.
+curve. Cases are counted in the month people disappeared, not the month of
+the report. The title says "Cumulative" and 2000-2024, but nothing is added
+up and no year is left out.
 
 This is a quick exploratory plot rather than a "published" figure -- the
 output savefig line is commented out by default. Toggle it back on if you

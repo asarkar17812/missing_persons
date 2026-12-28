@@ -5,7 +5,7 @@ Reads the raw NamUs JSON dump (from scripts/us/data/scraper/namus.py) and
 produces two CSVs:
 
     export/cleaned_missing_persons.csv
-        One row per case, with the eight columns we actually use downstream.
+        One row per case, with ten columns.
         Missing / empty / unknown fields are tokenized as MISSING / CENSORED
         / UNKNOWN so that downstream code can tell them apart.
 
@@ -15,9 +15,8 @@ produces two CSVs:
         remap applied, and rows whose County field can't be resolved dropped.
         Final row count: 25,532 (as of the 07/17/2025 snapshot).
 
-The two CSVs exist as separate artifacts because some downstream demographic
-analyses want the un-filtered version (so they can count CENSORED records
-honestly), while the scaling regression wants only rows with a usable County.
+No later script reads the un-filtered CSV. They all start from the second,
+because the scaling regression wants only rows with a usable County.
 
 Run as:
     python scripts/us/data/cleaning/namus_cleaning.py
@@ -34,14 +33,13 @@ def tokenize(value):
 
     NamUs fields come in three "bad" flavors that we want to distinguish:
       - `None` from the JSON  -> "MISSING"   (the field was never populated)
-      - Empty / "N/A"-like     -> "CENSORED" (the field was explicitly blanked)
+      - Empty / "N/A"-like     -> "CENSORED" (the field was there but empty)
       - "Unknown" / "Unk"      -> "UNKNOWN"  (the source labeled it unknown)
     Anything else (including normal strings, numbers, etc.) passes through
     unchanged.
 
-    Keeping these distinct lets us reason later about *why* a column is
-    sparse — random data loss vs. deliberate redaction vs. agency-reported
-    uncertainty are three different problems.
+    The tokens say how a field was blank, not why. "CENSORED" is only a name:
+    nothing in the data shows that a value was hidden on purpose.
     """
     if value is None:
         return "MISSING"
@@ -145,36 +143,18 @@ df_namus['Year'] = df_namus['Year'].astype(int)
 # ---------------------------------------------------------------------------
 # Step 5: Connecticut post-2022 handling.
 #
-# Background: Connecticut spent more than three centuries divided into eight
-# counties (Fairfield, Hartford, Litchfield, Middlesex, New Haven, New
-# London, Tolland, Windham). In 2019 the state petitioned the Census
-# Bureau to retire those counties as a statistical unit; the Office of
-# Management and Budget approved the change in June 2022, and as of
-# vintage 2023 every federal release (Census, BLS, BEA, SEER going
-# forward) replaces the eight counties with nine "Planning Regions"
-# (Capitol, Greater Bridgeport, Lower Connecticut River Valley, Naugatuck
-# Valley, Northeast, Northwest Hills, South Central Connecticut,
-# Southeast, Western Connecticut). The counties still exist as legal
-# entities -- towns are still incorporated under them -- but they no
-# longer carry any federal statistical weight.
+# Background: the Census estimates we use for 2023 and 2024 list
+# Connecticut's nine planning regions in place of its eight counties.
 #
-# The problem for NamUs: case records from 2023 onward still write the
-# city ("HARTFORD", "BRIDGEPORT", etc.) but the county field is often
-# left blank, or worse, still names the legacy county that no longer
-# exists in the population panel. If we leave those rows alone they
-# either drop out at the merge (no FIPS match) or get assigned to a
-# county that doesn't appear in the 2023 crosswalk vintage.
+# The problem for NamUs: case records from 2023 onward still name the old
+# county, which is not in the population panel for those years, so they would
+# drop out at the merge.
 #
 # The fix: a manual city -> planning-region lookup. The dictionary below
 # enumerates every Connecticut city that appears in the 07/17/2025 NamUs
-# snapshot with a disappearance year > 2022, mapped to the planning
-# region the city now belongs to under the Jul. 2023 BLS crosswalk. The
-# mapping is hand-built rather than algorithmic because the underlying
-# town -> planning-region table has edge cases (a few towns straddle
-# planning-region boundaries, others were re-assigned between draft and
-# final OMB delineations) and because the list is small enough -- ~17
-# affected cities -- that an explicit table is easier to audit than a
-# fuzzy match.
+# snapshot with a disappearance year > 2022. The list is small enough -- 17
+# cities -- that an explicit table is easier to audit than a fuzzy match.
+# One entry is wrong: DANBURY belongs to the Western region.
 # ---------------------------------------------------------------------------
 
 connecticut_cities_to_county = {
